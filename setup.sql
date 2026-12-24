@@ -20,7 +20,7 @@ create table public.patch (
 
 -- everything engineers edit: special music acts and stage boxes
 create table public.items (
-  event text not null, kind text not null check (kind in ('act','box')), id text not null,
+  event text not null, kind text not null check (kind in ('act','box', 'cell')), id text not null,
   pos double precision not null, value jsonb not null, deleted boolean not null default false,
   updated_at timestamptz not null default now(), updated_by text,
   primary key (event, kind, id)

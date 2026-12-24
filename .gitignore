@@ -1,3 +1,10 @@
+patchbook-data-tools/
+data.json
+sheets.json
+labels.json
+music.json
+issues.json
+music.py
 *.xlsx
 *.numbers
 *seed*.json

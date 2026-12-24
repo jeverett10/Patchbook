@@ -36,8 +36,9 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 <script type="application/json" id="sheets">__SHEETS__</script>
 <script type="application/json" id="issues">__ISSUES__</script>
 <script type="application/json" id="data">__DATA__</script>
+__DERIVEJS__
 <script>
-const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const D=derive(JSON.parse(document.getElementById('sheets').textContent)),$=i=>document.getElementById(i);
 const full=c=>c==='FOH'?'Front Of House':c;
 const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 const get=(e,k)=>(e.f.find(x=>x[0]===k)||[])[1]||'';

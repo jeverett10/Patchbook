@@ -6,7 +6,7 @@
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const L=JSON.parse(document.getElementById('labels').textContent),LKEY='stageboxes:wdm-wc-christmas-2026';
+const L=D.labels,LKEY='stageboxes:wdm-wc-christmas-2026';
 const DEF=()=>[{name:'SB-1',src:'jacks',start:1,size:32,osrc:'mon',ostart:1,osize:8,edit:{},oedit:{}},{name:'SB-2',src:'jacks',start:33,size:32,osrc:'mon',ostart:9,osize:8,edit:{},oedit:{}}];
 let boxes;try{boxes=window.PB?PB.start('box'):JSON.parse(localStorage.getItem(LKEY))}catch{}
 if(!Array.isArray(boxes))boxes=DEF();
