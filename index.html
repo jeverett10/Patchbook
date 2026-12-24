@@ -55,6 +55,8 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 </style>
 
 
+
+
 <style>
 .home{max-width:980px;margin:0 auto}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:18px}
 .tiles button{text-align:left;padding:14px;border-radius:10px}.tiles b{display:block;font-size:16px}.tiles span{color:var(--mut);font-size:13px}
@@ -121,7 +123,7 @@ function derive(sheets){
 
 ;
 
-const D=derive(JSON.parse(document.getElementById('sheets').textContent)),$=i=>document.getElementById(i);
+const SHEETDATA=JSON.parse(document.getElementById('sheets').textContent),D=derive(SHEETDATA),$=i=>document.getElementById(i);
 const full=c=>c==='FOH'?'Front Of House':c;
 const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 const get=(e,k)=>(e.f.find(x=>x[0]===k)||[])[1]||'';
@@ -129,16 +131,20 @@ const ISSUES=JSON.parse($('issues').textContent).map(x=>{const m=x.m;return[x.t,
 const generic=/^(direct out pre all|stem out)?$/i;
 const label=e=>generic.test(e.name)?(e.note||e.name):e.name;
 const norm=n=>n.toLowerCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
+const groups={};
+function regroup(){for(const k in groups)delete groups[k];
 const parent=D.entries.map((_,i)=>i),find=i=>parent[i]===i?i:parent[i]=find(parent[i]),seen={};
 D.entries.forEach((e,i)=>{const keys=[];if(!generic.test(e.name))keys.push('n:'+norm(e.name));
  const m=get(e,'Cage-socket').match(/^(\d+)-(\d+)$/);if(e.dir==='in'&&m&&e.name&&(e.con==='FOH'||e.con==='Broadcast'))keys.push('c:'+ +m[1]+'-'+ +m[2]);
  keys.forEach(k=>k in seen?parent[find(i)]=find(seen[k]):seen[k]=i)});
-const groups={};D.entries.forEach((e,i)=>{if(e.name||e.note)(groups[find(i)]??=[]).push(e)});
+D.entries.forEach((e,i)=>{if(e.name||e.note)(groups[find(i)]??=[]).push(e)});
+}
+regroup();
 const hay=e=>[label(e),e.name,e.con,e.note,...e.f.map(x=>x.join(' '))].join(' ').toLowerCase();
 const chips=f=>f.filter(x=>x[1]&&x[1]!=='--').map(([k,v])=>el('span',{className:'chip'},el('b',{},k),v));
 const hop=(who,sub,f,note)=>el('div',{className:'hop'},el('div',{className:'who'},full(who),el('small',{},sub)),el('div',{},...chips(f),note&&el('div',{className:'note'},note)));
 const waves=w=>el('div',{className:'card'},el('h2',{},w.name||w.foh[0][1]),el('div',{className:'note'},'Waves chain · server/rack not recorded'),hop('Broadcast','',w.bc),hop('FOH','',w.foh));
-const S=JSON.parse($('sheets').textContent).filter(s=>s.name!=='StageBox Labels'),SHORT=['Front Of House Inputs','Broadcast Inputs','Front Of House Outputs','Broadcast Outputs','Monitor Inputs','Monitor Outputs','Amp Room AES3','Waves','NetIO Dante'];let si=0,sq='',show='all';
+const S=SHEETDATA.filter(s=>s.name!=='StageBox Labels'),SHORT=['Front Of House Inputs','Broadcast Inputs','Front Of House Outputs','Broadcast Outputs','Monitor Inputs','Monitor Outputs','Amp Room AES3','Waves','NetIO Dante'];let si=0,sq='',show='all';
 const key=()=>'cols:'+S[si].name;
 function getOrder(width,names){try{const o=JSON.parse(localStorage.getItem(key()));if(o&&o.length===width&&new Set(o).size===width&&o.every(c=>c>=0&&c<width))return o}catch{}
  const all=[...Array(width).keys()];return names.length===1?[names[0],...all.filter(c=>c!==names[0])]:all}
@@ -185,7 +191,7 @@ function results(){const out=$('res');out.replaceChildren();const t=q.toLowerCas
 function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
  const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
  box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
-function render(){$('tabs').replaceChildren(...['Home','Sheets','Consoles','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
+function render(){window.refreshCells?.();$('tabs').replaceChildren(...['Home','Sheets','Consoles','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
  const v=$('view');v.replaceChildren();document.body.classList.toggle('start',tab==='Start');
  if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
@@ -287,6 +293,26 @@ function musicView(v){const keep=()=>{if(window.PB)return PB.changed();try{local
     el('div',{className:'scroll'},el('table',{},el('tr',{},...[['Name','28%'],['SubSnake Input','18%'],['Console Patch','18%'],['Mic','36%']].map(([t,w])=>el('th',{style:'width:'+w},t))),
      ...a.rows.map((r,i)=>el('tr',{},...[['name','Name'],['snake','SubSnake input'],['patch','Console patch'],['mic','Mic']].map(([k,l])=>el('td',{},field(r,k,`${a.name} ${l} row ${i+1}`))))))));
    return d}))) }
+
+;
+
+// Cell edits are saved on their own and laid over the imported sheets, so the original stays intact.
+const cells=window.PB?PB.start('cell'):[];
+const cellAt=new Map(),original=new Map(); // "sheet|row|column" -> cell, and its imported text
+for(const s of SHEETDATA){const covered=new Set();
+ for(const[r,line]of s.rows){let col=0;
+  for(const cell of line){while(covered.has(r+':'+col))col++;const[,,,cs,rs]=cell,key=`${s.name}|${r}|${col}`;
+   cellAt.set(key,cell);original.set(key,cell[0]);
+   for(let i=1;i<rs;i++)for(let k=0;k<cs;k++)covered.add((r+i)+':'+(col+k));col+=cs}}}
+let applied='[]';
+function refreshCells(){const now=JSON.stringify(cells);if(now===applied)return;applied=now;
+ for(const[key,cell]of cellAt)cell[0]=original.get(key);
+ for(const{key,v}of cells){const cell=cellAt.get(key);if(cell)cell[0]=v}
+ const fresh=derive(SHEETDATA);D.entries=fresh.entries;D.waves=fresh.waves;Object.assign(L,fresh.labels);regroup()}
+// column counts from 0 (A = 0); row is the spreadsheet row number
+function cellEdit(sheet,row,column,text){const key=`${sheet}|${row}|${column}`;if(!cellAt.has(key))return false;
+ const c=cells.find(x=>x.key===key);if(c)c.v=text;else cells.push({key,v:text});
+ if(window.PB)PB.changed();render();return true}
 
 ;
 

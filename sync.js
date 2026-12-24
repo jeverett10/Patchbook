@@ -21,14 +21,15 @@ function assign(t,s){for(const k of Object.keys(t))if(!(k in s))delete t[k];
  for(const[k,v]of Object.entries(s)){if(isObj(v)&&isObj(t[k])&&Array.isArray(v)===Array.isArray(t[k])){assign(t[k],v);if(Array.isArray(v))t[k].length=v.length}else t[k]=copy(v)}}
 
 const items=new Map(); // "kind/id" -> {kind,id,pos,obj,base,isNew,gone,busy}
-const list=kind=>kind==='act'?acts:boxes;
+const list=kind=>kind==='act'?acts:kind==='box'?boxes:cells;
 function track(row){const it={kind:row.kind,id:row.id,pos:row.pos,obj:copy(row.value),base:copy(row.value),isNew:false,gone:false,busy:false};
  items.set(it.kind+'/'+it.id,it);return it}
 const pending=it=>it.isNew||it.gone||diff(it.base,it.obj).length>0;
-function scan(){ // notice acts and boxes added or removed by the page
- for(const kind of['act','box']){const now=list(kind);
+function scan(){ // notice acts, boxes and cell edits added or removed by the page
+ for(const kind of['act','box','cell']){const now=list(kind);
   for(const obj of now)if(![...items.values()].some(i=>i.obj===obj)){
-   const id=crypto.randomUUID();items.set(kind+'/'+id,{kind,id,pos:Date.now(),obj,base:{},isNew:true,gone:false,busy:false})}
+   const id=kind==="cell"?obj.key:crypto.randomUUID(); /* one row per cell */
+   items.set(kind+'/'+id,{kind,id,pos:Date.now(),obj,base:{},isNew:true,gone:false,busy:false})}
   for(const it of items.values())if(it.kind===kind&&!it.deleted&&!now.includes(it.obj))it.gone=true}}
 
 let timer,failed=false;
@@ -49,6 +50,8 @@ async function flush(){
    else{res=await db.rpc('change_item',{p_event:EVENT,p_kind:it.kind,p_id:it.id,p_changes:diff(it.base,sent)});if(!res.error)it.base=sent}
   }catch(e){res={error:e}}
   it.busy=false;
+  // someone else saved this cell first: take their row, then save ours on top of it
+  if(res.error?.code==='23505'){it.isNew=false;again=true;await pull(it.kind,it.id);continue}
   if(res.error){failed=true;console.warn(res.error)}else if(!it.deleted){if(pending(it))again=true;await pull(it.kind,it.id)}
  }
  status();if(failed||again){clearTimeout(timer);timer=setTimeout(flush,failed?5000:200)}}

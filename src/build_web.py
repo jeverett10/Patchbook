@@ -5,7 +5,7 @@ URL='https://yuffsvjmpbcvvceeppby.supabase.co'
 KEY='sb_publishable_YcJtv_NuNYiony39QkjgNw_kdbwVDKT'   # public by design; row level security protects the data
 def read(f): return open(f,encoding='utf-8').read()
 page=read('page.html')
-for k,f in (('__DERIVEJS__','derive.js'),('__LABELJS__','labels.js'),('__MUSICJS__','music.js'),('__HOMEJS__','home.js'),('__BACKUPJS__','backup.js')): page=page.replace(k,read(f))
+for k,f in (('__DERIVEJS__','derive.js'),('__LABELJS__','labels.js'),('__MUSICJS__','music.js'),('__CELLSJS__','cells.js'),('__HOMEJS__','home.js'),('__BACKUPJS__','backup.js')): page=page.replace(k,read(f))
 for k in ('__ISSUES__','__SHEETS__','__DATA__','__LABELS__','__MUSIC__'): page=page.replace(k,'null')
 page=re.sub(r'<meta name="claude:search"[^>]*>\n','',page)
 page=re.sub(r'<script src="https://cdnjs[^"]*jspdf[^"]*"></script>','',page)
