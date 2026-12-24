@@ -3,7 +3,8 @@
 
 create table public.members (
   email text primary key check (email = lower(email)),
-  is_admin boolean not null default false
+  is_admin boolean not null default false,
+  view_only boolean not null default false
 );
 
 create function public.is_member() returns boolean language sql stable security definer set search_path = '' as
@@ -11,6 +12,9 @@ $$ select exists (select 1 from public.members where email = lower(auth.jwt() ->
 
 create function public.is_admin() returns boolean language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.members where email = lower(auth.jwt() ->> 'email') and is_admin) $$;
+
+create function public.can_edit() returns boolean language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from public.members where email = lower(auth.jwt() ->> 'email') and not view_only) $$;
 
 -- the patch itself (read only for engineers, admins import it)
 create table public.patch (
@@ -72,9 +76,9 @@ create policy "admins add patch" on public.patch for insert to authenticated wit
 create policy "admins change patch" on public.patch for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 create policy "members read items" on public.items for select to authenticated using (public.is_member());
-create policy "members add items" on public.items for insert to authenticated with check (public.is_member());
+create policy "members add items" on public.items for insert to authenticated with check (public.can_edit());
 create policy "members change items" on public.items for update to authenticated
-  using (public.is_member()) with check (public.is_member());
+  using (public.can_edit()) with check (public.can_edit());
 create policy "members read history" on public.history for select to authenticated using (public.is_member());
 
 revoke all on public.members, public.patch, public.items, public.history from anon, authenticated;
@@ -85,3 +89,6 @@ alter publication supabase_realtime add table public.items;
 
 -- CHANGE THIS to your email (lower case), then it runs with the rest:
 insert into public.members (email, is_admin) values ('you@example.com', true);
+
+-- the shared view-only login (also add this user under Authentication; its password is the view-only code)
+insert into public.members (email, view_only) values ('viewer@patchbook.local', true);

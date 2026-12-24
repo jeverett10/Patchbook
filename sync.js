@@ -1,6 +1,7 @@
 // Sign-in, loading and live sync for the hosted version. No patch data lives in this file.
 (()=>{
 const EVENT='wdm-wc-christmas-2026';
+const VIEWER='viewer@patchbook.local'; // the shared view-only login; its password is the code people type
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=i=>document.getElementById(i);
 const gate=$('gate'),msg=$('gatemsg'),state=$('state');
@@ -34,8 +35,8 @@ function scan(){ // notice acts, boxes and cell edits added or removed by the pa
 
 let timer,failed=false;
 function status(){const n=[...items.values()].some(i=>!i.deleted&&(i.busy||pending(i)));
- state.textContent=failed?'Not saved — retrying':n?'Saving…':'Saved'}
-function changed(){scan();status();clearTimeout(timer);timer=setTimeout(flush,500)}
+ state.textContent=window.PB.viewOnly?'View only':failed?'Not saved — retrying':n?'Saving…':'Saved'}
+function changed(){if(window.PB.viewOnly)return;scan();status();clearTimeout(timer);timer=setTimeout(flush,500)}
 async function flush(){
  let again=false;failed=false;
  for(const it of items.values()){
@@ -76,14 +77,15 @@ async function pullAll(){const{data,error}=await db.from('items').select('*').eq
 // ---- loading ---------------------------------------------------------------
 let rows=[];
 window.PB={changed,start(kind){return rows.filter(r=>r.kind===kind&&!r.deleted).map(r=>track(r).obj)}};
-function show(html){gate.hidden=false;for(const id of['signin','importer','signout'])$(id).hidden=id!==html}
+function show(html){gate.hidden=false;for(const id of['signin','importer','signout'])$(id).hidden=id!==html;$('viewform').hidden=html!=='signin'}
 async function load(){
  const{data:{session}}=await db.auth.getSession();
  if(!session){show('signin');return}
  msg.textContent='Loading…';
- const me=await db.from('members').select('is_admin');
+ const me=await db.from('members').select('is_admin,view_only');
  if(me.error){msg.textContent='Could not reach the database: '+me.error.message;return}
  if(!me.data.length){msg.textContent=session.user.email+' is not on the member list. Ask your admin to add it.';show('signout');return}
+ window.PB.viewOnly=!!me.data[0].view_only;$('newpass').hidden=window.PB.viewOnly;
  const patch=await db.from('patch').select('key,value').eq('event',EVENT);
  const got=await db.from('items').select('*').eq('event',EVENT).order('pos');
  if(patch.error||got.error){msg.textContent='Could not load: '+(patch.error||got.error).message;show('signout');return}
@@ -114,8 +116,11 @@ async function importSeed(file){
 $('signin').onsubmit=async e=>{e.preventDefault();msg.textContent='Signing in…';
  const{error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
  if(error)msg.textContent=error.message;else{$('password').value='';load()}};
+$('viewform').onsubmit=async e=>{e.preventDefault();msg.textContent='Opening…';
+ const{error}=await db.auth.signInWithPassword({email:VIEWER,password:$('viewcode').value.trim()});
+ if(error)msg.textContent=error.message==='Invalid login credentials'?'That view-only code did not work.':error.message;else{$('viewcode').value='';load()}};
 $('seed').onchange=e=>e.target.files[0]&&importSeed(e.target.files[0]);
-const out=async()=>{await db.auth.signOut();location.reload()};
+const out=async()=>{await db.auth.signOut({scope:'local'});location.reload()};
 $('signout').onclick=out;$('out').onclick=out;
 $('newpass').onsubmit=async e=>{e.preventDefault();const{error}=await db.auth.updateUser({password:$('pw2').value});
  state.textContent=error?error.message:'Password changed';if(!error){$('pw2').value='';e.target.closest('details').open=false}};

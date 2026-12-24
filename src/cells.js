@@ -22,6 +22,6 @@ function refreshCells(){const now=JSON.stringify(cells);if(now===applied)return;
  for(const{key,v}of cells){const cell=cellAt.get(key);if(cell)cell[0]=v}
  const fresh=derive(SHEETDATA);D.entries=fresh.entries;D.waves=fresh.waves;Object.assign(L,fresh.labels);regroup()}
 // column counts from 0 (A = 0); row is the spreadsheet row number
-function cellEdit(sheet,row,column,text){const key=`${sheet}|${row}|${column}`;if(!cellAt.has(key))return false;
+function cellEdit(sheet,row,column,text){const key=`${sheet}|${row}|${column}`;if(window.PB?.viewOnly||!cellAt.has(key))return false;
  saveCell(key,text);render();return true}
 </script>

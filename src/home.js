@@ -14,7 +14,7 @@ function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'no
   !Object.keys(venues).length&&el('div',{className:'note'},'No patch added yet'))))))}
 function homeView(v){
  const find=el('input',{type:'search',id:'q',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',onkeydown:e=>{if(e.key==='Enter'&&find.value.trim()){q=find.value;go('Search')}}});
- const tiles=[['Sheets','The full patch, tab by tab'],['Consoles','Inputs and outputs for each console'],['Waves','Chains and inserts'],
+ const tiles=[['Sheets','The full patch, tab by tab'],['Devices','Consoles, devices and IO cages'],['Waves','Chains and inserts'],
   ['Stage Box Labels','Edit and export printable labels'],['Special Music','Each act’s patch and rehearsal time'],['Check These',ISSUES.length+' conflicts and gaps to confirm']];
  const today=new Date();today.setHours(0,0,0,0);
  const soon=acts.map(a=>{const m=(a.rehearsal||'').match(/Dec (\d+),?\s+(\d+)(?::(\d\d))?\s*([ap])/i);if(!m||a.done)return;

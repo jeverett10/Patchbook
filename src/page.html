@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Patchbook</title>
-<meta name="claude:search" content="A searchable audio console patch sheet. Type a source or port to see its path across consoles, browse each console's ports, and review flagged conflicts.">
+<meta name="claude:search" content="A searchable audio console patch sheet. Type a source or port to see its path across consoles, browse each device and IO cage, and review flagged conflicts.">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#2457d6;--warn:#8a5300;--wbg:#fff3da}
 @media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#7ea2ff;--warn:#ffcb70;--wbg:#33270f}}
@@ -28,6 +28,9 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
 .sheet tr.hit td:not(.n){outline:2px solid var(--acc);outline-offset:-2px}.sheet tr.head td{position:sticky;top:0;z-index:1;font-weight:700}.sheet tr.head td:not([style*=background]){background:var(--card)}#subtabs button{font-size:13px;padding:5px 9px}
 #subtabs{gap:6px}#subtabs button{border-radius:99px}details.card{padding:8px 12px}summary{cursor:pointer}
 .sheet td[contenteditable]{cursor:text;min-width:48px}.sheet td[contenteditable]:focus{outline:2px solid var(--acc);outline-offset:-2px}
+#cols{position:relative}#cols summary{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 12px;white-space:nowrap}
+#colmenu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:220px;max-height:55vh;overflow:auto;box-shadow:0 8px 24px #0004}
+#colmenu label{display:flex;gap:8px;align-items:center;padding:4px;white-space:nowrap}#colmenu input{width:auto;margin:0}#colmenu button{margin-top:6px;width:100%}
 .sheet td{padding:2px 8px}.sheet tr:nth-child(even) td:not([style*=background]){background:color-mix(in srgb,var(--ink) 4%,var(--card))}
 .sheet tr.sec td{font-weight:700;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .sheet .head td{cursor:grab;user-select:none;touch-action:none}.sheet .head td.drag{opacity:.5}.sheet .head td.drop{box-shadow:inset 0 0 0 2px var(--acc)}
@@ -66,8 +69,18 @@ function getOrder(width,names){try{const o=JSON.parse(localStorage.getItem(key()
  const all=[...Array(width).keys()];return names.length===1?[names[0],...all.filter(c=>c!==names[0])]:all}
 function move(order,from,to){if(to<0||to>=order.length||to===from)return;const o=[...order];o.splice(to,0,...o.splice(from,1));try{localStorage.setItem(key(),JSON.stringify(o))}catch{}saved[si]=o;sheet()}
 const saved={};
-function drag(d,k,order){d.dataset.k=k;d.tabIndex=0;d.title='Drag to move this column (or use arrow keys)';
- d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();move(order,k,k+s);$('sheet').querySelector(`.head [data-k="${k+s}"]`)?.focus()}};
+// which columns are switched off, remembered per tab on this computer only
+const hiddenKey=()=>'hidden:'+S[si].name;let colsOpen=false;const hiddenCols={};
+function getHidden(width){if(!hiddenCols[si]){let a=[];try{a=JSON.parse(localStorage.getItem(hiddenKey()))||[]}catch{}hiddenCols[si]=new Set(a.filter(c=>c>=0&&c<width))}
+ if(hiddenCols[si].size>=width)hiddenCols[si].clear();return hiddenCols[si]}
+function setHidden(set){hiddenCols[si]=set;try{localStorage.setItem(hiddenKey(),JSON.stringify([...set]))}catch{}sheet()}
+function columnMenu(order,head,hidden){const menu=$('colmenu');if(!menu)return;
+ $('colsum').textContent=hidden.size?`Columns (${hidden.size} hidden)`:'Columns';
+ menu.replaceChildren(...order.map(c=>el('label',{},el('input',{type:'checkbox',checked:!hidden.has(c),disabled:!hidden.has(c)&&hidden.size===order.length-1,onchange:e=>{const s=new Set(hidden);e.target.checked?s.delete(c):s.add(c);setHidden(s)}}),head[c]||`Column ${c+1} (no heading)`)),
+  el('button',{textContent:'Show all columns',onclick:()=>setHidden(new Set())}))}
+document.addEventListener('pointerdown',e=>{const d=document.getElementById('cols');if(d?.open&&!d.contains(e.target))d.open=false});
+function drag(d,k,order,shown){d.dataset.k=k;d.tabIndex=0;d.title='Drag to move this column (or use arrow keys)';
+ d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();const to=shown[shown.indexOf(k)+s];if(to===undefined)return;move(order,k,to);$('sheet').querySelector(`.head [data-k="${to}"]`)?.focus()}};
  let over=null,x0=0,moved=false;const clear=()=>{over?.classList.remove('drop');over=null;d.classList.remove('drag')};
  d.onpointerdown=e=>{if(e.button)return;x0=e.clientX;moved=false;d.setPointerCapture(e.pointerId);d.classList.add('drag')};
  d.onpointermove=e=>{if(!d.hasPointerCapture(e.pointerId))return;moved||=Math.abs(e.clientX-x0)>6;if(!moved)return;
@@ -79,7 +92,7 @@ function sheet(){const words=sq.toLowerCase().split(/\s+/).filter(Boolean),t=el(
  const width=rows[0][1].reduce((a,c)=>a+c[3],0);
  const cols=cells=>{let c=0;return cells.map(x=>{const at=c;c+=x[3];return[at,x[0].trim()]})};
  const hd=cols(rows[0][1]),pick=re=>hd.filter(x=>re.test(x[1])).map(x=>x[0]),names=pick(/name/i),info=[...names,...pick(/note|other patch|direct outs/i)];
- const order=saved[si]||getOrder(width,names);t.className=names.includes(order[0])?'pin':'';
+ const order=saved[si]||getOrder(width,names),hidden=getHidden(width),vis=order.filter(c=>!hidden.has(c)),shown=vis.map(c=>order.indexOf(c));t.className=names.includes(vis[0])?'pin':'';
  rows.forEach(([n,cells],i)=>{const row=cols(cells),filled=row.filter(x=>x[1]);
   const title=i===0||filled.some(x=>names.includes(x[0])&&/^(signal )?name$/i.test(x[1]))||(filled.length&&cells.every(c=>!c[0].trim()||c[3]>1))||(filled.length===1&&filled[0][0]===0&&/[a-z]{4}/i.test(filled[0][1]));
   const free=!title&&!filled.some(x=>info.includes(x[0]));if(free)open++;
@@ -87,9 +100,9 @@ function sheet(){const words=sq.toLowerCase().split(/\s+/).filter(Boolean),t=el(
   const flat=Array.from({length:width},()=>['','',0]);let at=0;cells.forEach(c=>{flat[at]=c;at+=c[3]});
   const paint=(d,[v,bg,b])=>{if(bg){d.style.background='#'+bg;const x=parseInt(bg,16);d.style.color=(x>>16)*.3+(x>>8&255)*.59+(x&255)*.11>140?'#000':'#fff'}if(b)d.style.fontWeight=700;return d};
   const banner=title&&i>0&&!filled.some(x=>/^(signal )?name$/i.test(x[1]));
-  const tr=el('tr',{className:hit?'hit':''},...(banner?[el('td',{colSpan:width},el('span',{},filled.map(x=>x[1]).join(' · ')))]:order.map(c=>{const d=paint(el('td',{},flat[c][0]),flat[c]);if(editing&&i>0)editable(d,flat[c]);return d})));
-  if(i===0){tr.className+=' head';[...tr.children].forEach((d,k)=>drag(d,k,order))}else if(title)tr.className+=' sec';if(hit)first??=tr;t.append(tr)});
- $('sheet').replaceChildren(t);$('count').textContent=[!fixed&&`${open} open row(s)`,words.length&&`${t.querySelectorAll('tr.hit').length} matching`].filter(Boolean).join(' · ');
+  const tr=el('tr',{className:hit?'hit':''},...(banner?[el('td',{colSpan:vis.length},el('span',{},filled.map(x=>x[1]).join(' · ')))]:vis.map(c=>{const d=paint(el('td',{},flat[c][0]),flat[c]);if(editing&&i>0)editable(d,flat[c]);return d})));
+  if(i===0){tr.className+=' head';[...tr.children].forEach((d,k)=>drag(d,shown[k],order,shown))}else if(title)tr.className+=' sec';if(hit)first??=tr;t.append(tr)});
+ $('sheet').replaceChildren(t);columnMenu(order,Object.fromEntries(hd),hidden);$('count').textContent=[!fixed&&`${open} open row(s)`,words.length&&`${t.querySelectorAll('tr.hit').length} matching`].filter(Boolean).join(' · ');
  $('show').hidden=fixed;
  if(first){const b=$('sheet');b.scrollTop+=first.getBoundingClientRect().top-b.getBoundingClientRect().top-60}}
 let tab='Start',q='',con='FOH',dir='in',empty=false;
@@ -104,19 +117,51 @@ function results(){const out=$('res');out.replaceChildren();const t=q.toLowerCas
   ...ISSUES.filter(x=>x[2]&&g.some(x[2])).map(x=>el('div',{className:'warn'},x[0]+'. '+x[1])),
   ...g.map(e=>hop(e.con,(e.dir==='in'?'Input':'Output')+' · '+label(e),e.f,e.note)))));
  wv.forEach(w=>out.append(waves(w)))}
+// IO cages: every socket the sheets mention, grouped by the console it belongs to
+function socketOf(text){const t=text.trim();let m;
+ if(m=t.match(/^AES\s*(.*)$/i))return{cage:'AES',socket:/^1-32$/.test(m[1])?'':m[1]};
+ if(m=t.match(/^Analog\s*(.*)$/i))return{cage:'Analog',socket:m[1]};
+ if(m=t.match(/^([A-C]\d?|\d)(?:\s*-\s*|\s+|$)(.*)$/))return{cage:m[1],socket:m[2]};
+ return null}
+function cageList(){const all=new Map();
+ const put=(con,at,dir,e,extra)=>{const id=`cage:${con}:${at.cage}`;if(!all.has(id))all.set(id,{id,con,cage:at.cage,rows:[]});all.get(id).rows.push({socket:at.socket,dir,e,extra})};
+ for(const e of D.entries){if(e.con!=='FOH'&&e.con!=='Broadcast')continue;
+  const main=socketOf(get(e,'Cage-socket')||get(e,'Cage-port'));if(main)put(e.con,main,e.dir,e,false);
+  // second patch points, written like 2-29/4-17/5-1
+  for(const part of get(e,'Other patch points').split('/')){const at=/^\s*([A-C]\d?|\d)-\d+\s*$/.test(part)&&socketOf(part);if(at)put(e.con,at,e.dir,e,true)}}
+ // one line per signal on a socket: drop repeats, and empty sockets that a second patch is using
+ const n=x=>x.dir+'|'+x.socket.replace(/^0+/,'');
+ for(const c of all.values()){const named=new Set(c.rows.filter(x=>!x.extra&&(x.e.name||x.e.note)).map(x=>n(x)+'|'+label(x.e))),extras=new Set(c.rows.filter(x=>x.extra).map(n));
+  c.rows=c.rows.filter(x=>x.extra?!named.has(n(x)+'|'+label(x.e)):x.e.name||x.e.note||!extras.has(n(x)))}
+ const rank=c=>(/^\d/.test(c)?'0':c.length<3?'1':'2')+c;
+ return[...all.values()].sort((a,b)=>a.con.localeCompare(b.con)*-1||rank(a.cage).localeCompare(rank(b.cage)))}
+function cageName(c){const note=c.con==='FOH'&&SHEETDATA.find(s=>s.name==='SSL Input Patch')?.notes.find(t=>/^Cage Notes/.test(t));
+ const found=note&&[...note.matchAll(/(?<![\w-])(C\d|\d):\s*(.*?)(?=\s+(?:\d(?:-\d)?|C\d|F\/X):|$)/g)].find(m=>m[1]===c.cage);
+ return(/^(AES|Analog)$/.test(c.cage)?c.cage:`Cage ${c.cage}`)+(found?` · ${found[2].trim()}`:'')}
+function cageTable(c){const box=$('tbl'),out=[];
+ for(const[dir,title]of[['in','Inputs'],['out','Outputs']]){
+  const list=c.rows.filter(x=>x.dir===dir&&(empty||x.e.name||x.e.note)).sort((a,b)=>a.socket.localeCompare(b.socket,undefined,{numeric:true}));if(!list.length)continue;
+  const cols=[...new Set(list.flatMap(x=>x.e.f.map(f=>f[0])))].filter(k=>k!=='Cage-socket'&&k!=='Cage-port');
+  out.push(el('h2',{},title),el('table',{},el('tr',{},...['Socket','Signal',...cols,'Notes'].map(t=>el('th',{},t))),...list.map(x=>el('tr',{},el('td',{},x.socket||'—'),el('td',{},(label(x.e)||'—')+(x.extra?' (second patch)':'')),...cols.map(k=>el('td',{},get(x.e,k))),el('td',{},x.e.note)))))}
+ box.replaceChildren(...out.length?out:[el('p',{className:'note'},'Nothing is named here. Tick Show unused ports to see every socket.')])}
 function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
  const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
  box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
-function render(){window.refreshCells?.();$('tabs').replaceChildren(...['Home','Sheets','Consoles','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
+function render(){window.refreshCells?.();$('tabs').replaceChildren(...['Home','Sheets','Devices','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
  const v=$('view');v.replaceChildren();document.body.classList.toggle('start',tab==='Start');
  if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
  else if(tab==='Special Music')musicView(v);
  else if(tab==='Stage Box Labels')labelsView(v);
  else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
- else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'subtabs'},...S.map((s,i)=>el('button',{textContent:SHORT[i]||s.name,ariaPressed:String(i===si),onclick:()=>{si=i;render()}}))),el('div',{className:'row'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),el('button',{textContent:editing?'✓ Done editing':'Edit cells',ariaPressed:String(editing),onclick:()=>{editing=!editing;render()}}),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];try{localStorage.removeItem(key())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
- else if(tab==='Consoles'){const s=el('select',{ariaLabel:'Console or device',onchange:e=>{con=e.target.value;if(!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},...[...new Set(D.entries.map(e=>e.con))].map(c=>el('option',{value:c,textContent:full(c),selected:c===con})));
-  v.append(el('div',{className:'row'},s,...['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),el('label',{},el('input',{type:'checkbox',checked:empty,onchange:e=>{empty=e.target.checked;table()}}),' Show unused ports')),el('div',{id:'tbl',className:'card scroll'}));table()}
+ else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'subtabs'},...S.map((s,i)=>el('button',{textContent:SHORT[i]||s.name,ariaPressed:String(i===si),onclick:()=>{si=i;render()}}))),el('div',{className:'row'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),!window.PB?.viewOnly&&el('button',{textContent:editing?'✓ Done editing':'Edit cells',ariaPressed:String(editing),onclick:()=>{editing=!editing;render()}}),el('details',{id:'cols',open:colsOpen,ontoggle:e=>colsOpen=e.target.open},el('summary',{id:'colsum'},'Columns'),el('div',{id:'colmenu'})),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];delete hiddenCols[si];try{localStorage.removeItem(key());localStorage.removeItem(hiddenKey())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
+ else if(tab==='Devices'){const cages=cageList();let cage=cages.find(c=>c.id===con);if(!cage&&!D.entries.some(x=>x.con===con))con='FOH';
+  const option=(value,textContent)=>el('option',{value,textContent,selected:value===con});
+  const s=el('select',{ariaLabel:'Console, device or IO cage',onchange:e=>{con=e.target.value;if(!con.startsWith('cage:')&&!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},
+   el('optgroup',{label:'Consoles and devices'},...[...new Set(D.entries.map(e=>e.con))].map(c=>option(c,full(c)))),
+   ...['FOH','Broadcast'].map(k=>el('optgroup',{label:`${full(k)} IO cages`},...cages.filter(c=>c.con===k).map(c=>option(c.id,`${k} ${cageName(c)}`)))));
+  const unused=el('label',{},el('input',{type:'checkbox',checked:empty,onchange:e=>{empty=e.target.checked;cage?cageTable(cage):table()}}),' Show unused ports');
+  v.append(el('div',{className:'row'},s,...cage?[]:['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),unused),el('div',{id:'tbl',className:'card scroll'}));cage?cageTable(cage):table()}
  else if(tab==='Waves')v.append(...D.waves.map(waves));
  else if(tab==='To Do')v.append(el('div',{className:'card'},el('h2',{},'To Do'),...['✓done','Tell normal weekend broadcast apart from special event broadcast','Update the Waves patch info','Special event Special Music tab with assignments for each special music act'].map(t=>el('div',{},t==='✓done'?'☑ Change the Stage Box Labels tab':t.startsWith('Special event Special Music')?'☑ '+t:'☐ '+t))));
  else v.append(...ISSUES.map(x=>el('div',{className:'card'},el('h2',{},x[0]),el('div',{},x[1]))))}

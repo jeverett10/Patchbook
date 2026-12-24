@@ -17,22 +17,22 @@ function half(b,out){const size=out?b.osize:b.size,src=out?b.osrc:b.src,start=ou
   const auto=src==='jacks'?L.jacks[n]:src==='mon'?L.outs[n]:src.startsWith('cage')?L.cages[src.slice(4)]?.[n]:'';
   return[n,auto||'',edit[n]??auto??'']})}
 function labelsView(v){
- const sel=(label,value,opts,on)=>el('select',{ariaLabel:label,onchange:e=>{on(e.target.value);keep();render()}},...opts.map(([val,t])=>el('option',{value:val,textContent:t,selected:String(val)===String(value)})));
+ const sel=(label,value,opts,on)=>el('select',{ariaLabel:label,disabled:!!window.PB?.viewOnly,onchange:e=>{on(e.target.value);keep();render()}},...opts.map(([val,t])=>el('option',{value:val,textContent:t,selected:String(val)===String(value)})));
  const sizes=(n,zero)=>[...new Set([...(zero?[0]:[]),4,8,12,16,24,32,n])].sort((a,b)=>a-b);
  const status=el('span',{className:'note'});
  v.append(el('div',{className:'row'},
   el('button',{textContent:'Export PDF',onclick:()=>exportPdf(status)}),
-  el('button',{textContent:'+ Add stage box',onclick:()=>{boxes.push({name:'SB-'+(boxes.length+1),src:'manual',start:1,size:16,osrc:'manual',ostart:1,osize:0,edit:{},oedit:{}});keep();render()}}),
-  el('button',{textContent:'Reset to SB-1 and SB-2',onclick:e=>{if(e.target.dataset.sure){boxes=DEF();keep();render()}else{e.target.dataset.sure=1;e.target.textContent='Click again to discard changes'}}}),status),
-  el('p',{className:'note'},'Names fill in from the patch. Type over one to override it (highlighted); clear it to go back to the patch name. '+(window.PB?'Changes are shared with everyone.':'Changes are saved in this browser only.')));
+  !window.PB?.viewOnly&&el('button',{textContent:'+ Add stage box',onclick:()=>{boxes.push({name:'SB-'+(boxes.length+1),src:'manual',start:1,size:16,osrc:'manual',ostart:1,osize:0,edit:{},oedit:{}});keep();render()}}),
+  !window.PB?.viewOnly&&el('button',{textContent:'Reset to SB-1 and SB-2',onclick:e=>{if(e.target.dataset.sure){boxes=DEF();keep();render()}else{e.target.dataset.sure=1;e.target.textContent='Click again to discard changes'}}}),status),
+  el('p',{className:'note'},'Names fill in from the patch. Type over one to override it (highlighted); clear it to go back to the patch name. '+(window.PB?(PB.viewOnly?'View only.':'Changes are shared with everyone.'):'Changes are saved in this browser only.')));
  v.append(el('div',{className:'boxes'},...boxes.map((b,bi)=>{
   const table=out=>el('table',{className:'lb'},...half(b,out).map(([n,auto,name])=>{const edit=out?b.oedit:b.edit,src=out?b.osrc:b.src;
-    const inp=el('input',{value:name,ariaLabel:`${b.name} ${out?'output':'input'} ${n}`,className:n in edit&&src!=='manual'?'ed':'',oninput:e=>{const t=e.target.value;if(t)edit[n]=t;else delete edit[n];e.target.className=t&&src!=='manual'?'ed':'';keep()},onchange:e=>{if(!e.target.value)e.target.value=auto}});
+    const inp=el('input',{value:name,readOnly:!!window.PB?.viewOnly,ariaLabel:`${b.name} ${out?'output':'input'} ${n}`,className:n in edit&&src!=='manual'?'ed':'',oninput:e=>{const t=e.target.value;if(t)edit[n]=t;else delete edit[n];e.target.className=t&&src!=='manual'?'ed':'';keep()},onchange:e=>{if(!e.target.value)e.target.value=auto}});
     return el('tr',{},el('td',{},String(n)),el('td',{},inp))}));
   const cageOpts=Object.keys(L.cages).map(c=>['cage'+c,`Console cage ${c}`]);
   return el('div',{className:'card'},
-   el('div',{className:'row'},el('input',{className:'nm',value:b.name,ariaLabel:'Stage box name',onchange:e=>{b.name=e.target.value;keep()}}),
-    bi>1&&el('button',{textContent:'Remove',onclick:()=>{boxes.splice(bi,1);keep();render()}})),
+   el('div',{className:'row'},el('input',{className:'nm',readOnly:!!window.PB?.viewOnly,value:b.name,ariaLabel:'Stage box name',onchange:e=>{b.name=e.target.value;keep()}}),
+    bi>1&&!window.PB?.viewOnly&&el('button',{textContent:'Remove',onclick:()=>{boxes.splice(bi,1);keep();render()}})),
    el('div',{className:'row'},
     sel('Input source',b.src,[['jacks','From mic jacks'],...cageOpts,['manual','Manual']],x=>{b.src=x;b.edit={}}),
     b.src==='jacks'&&sel('First mic jack',b.start,[...new Set([1,9,17,25,33,41,49,57,65,b.start])].sort((a,c)=>a-c).map(x=>[x,'Starts at '+x]),x=>{b.start=+x;b.edit={}}),

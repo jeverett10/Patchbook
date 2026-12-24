@@ -1,10 +1,18 @@
 # Changelog
 
-## [0.1.22] - 2026-12-24
+## [0.1.25] - 2026-12-24
 
 ### Added
 
+- A view-only code on the sign-in screen lets people look at the patch without their own account or any way to change it.
+- You can pick a single IO cage on the Devices tab and see what is on each socket.
+- A Columns dropdown on the Sheets tab lets you turn columns on and off for each sheet.
 - You can now type straight into cells on the Sheets tab, and changes are shared with other engineers.
+
+### Changed
+
+- The Consoles tab is now called Devices.
+- Signing out now signs out only the device you are using.
 
 ## [0.1.21] - 2026-12-23
 
