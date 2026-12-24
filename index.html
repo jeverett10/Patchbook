@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patchbook</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#2457d6;--warn:#8a5300;--wbg:#fff3da}
+@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#7ea2ff;--warn:#ffcb70;--wbg:#33270f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:16px}h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 6px}
+select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}label{color:var(--mut);font-size:13px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+#q{width:100%;font-size:18px;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.hop{display:flex;gap:10px;border-top:1px solid var(--line);padding:8px 0 2px}.who{width:130px;flex:none;font-weight:600;font-size:13px}.who small{display:block;color:var(--mut);font-weight:400}
+.hop>div:last-child{min-width:0}.chip{display:inline-block;margin:0 6px 4px 0;padding:1px 8px;border:1px solid var(--line);border-radius:6px}.chip b{font-weight:400;color:var(--mut);font-size:12px;margin-right:5px}
+.note{color:var(--mut);font-size:13px}.warn{background:var(--wbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);text-align:left;padding:6px 8px;vertical-align:top}th{color:var(--mut);font-size:12px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}header h1{margin:0}header div{display:flex;flex-wrap:wrap;gap:6px}header button{font-size:13px;padding:5px 8px}header select{font-size:13px;padding:5px 8px}
+#tabs{gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}#tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mut)}#tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--acc)}
+#tabs button.last{margin-left:auto}
+</style></head><body><main>
+<header><h1>Patchbook</h1><div><select aria-label="Campus"><option>West Des Moines</option></select><select aria-label="Venue"><option>Worship Center</option></select><select aria-label="Event"><option>Christmas 2026</option></select></div></header>
+<div class="row" id="tabs"></div><div id="view"></div>
+<style>
+.sheet{overflow:auto;max-height:75vh;background:var(--card);border:1px solid var(--line);border-radius:10px}.sheet table{border-collapse:separate;border-spacing:0;width:auto;min-width:100%;font-size:13px}
+.sheet td{border:0 solid var(--line);border-width:0 1px 1px 0;white-space:nowrap;padding:3px 8px}.sheet td.n{color:var(--mut);font-size:11px;text-align:right;position:sticky;left:0;background:var(--card)}
+.sheet tr.hit td:not(.n){outline:2px solid var(--acc);outline-offset:-2px}.sheet tr.head td{position:sticky;top:0;z-index:1;font-weight:700}.sheet tr.head td:not([style*=background]){background:var(--card)}#subtabs button{font-size:13px;padding:5px 9px}
+#subtabs{gap:6px}#subtabs button{border-radius:99px}details.card{padding:8px 12px}summary{cursor:pointer}
+.sheet td{padding:2px 8px}.sheet tr:nth-child(even) td:not([style*=background]){background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+.sheet tr.sec td{font-weight:700;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.sheet .head td{cursor:grab;user-select:none;touch-action:none}.sheet .head td.drag{opacity:.5}.sheet .head td.drop{box-shadow:inset 0 0 0 2px var(--acc)}
+.sheet table.pin td:first-child{position:sticky;left:0;z-index:1;font-weight:600;border-right-width:2px}.sheet table.pin td:first-child:not([style*=background]){background:var(--card)}.sheet table.pin .head td:first-child{z-index:2}
+.sheet tr.sec td[colspan]{position:static}.sheet tr.sec td span{position:sticky;left:8px}.sheet table.pin tr.sec td:first-child:not([style*=background]){background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+</style>
+<script type="application/json" id="sheets">null</script>
+<script type="application/json" id="issues">null</script>
+<script type="application/json" id="data">null</script>
+
+<script type="application/json" id="labels">null</script>
+<style>
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.boxes .card{margin:0}
+.boxes select,.boxes .nm{font-size:13px;padding:4px 6px}.boxes .nm{width:110px;font-weight:700}
+.lb td{padding:0;border:1px solid var(--line);height:28px}.lb td:first-child{width:56px;text-align:right;padding-right:6px;color:var(--mut)}
+.lb input{width:100%;border:0;border-radius:0;background:none;text-align:center;padding:3px}.lb input.ed{background:var(--wbg);color:var(--warn)}
+</style>
+
+
+
+<script type="application/json" id="music">null</script>
+<style>
+.acts{max-width:980px}.acts details.card{margin-bottom:8px}.acts summary b{font-size:16px;margin:0 10px 0 4px}.acts .done{text-decoration:line-through;color:var(--mut)}
+.acts .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}.acts input{width:100%;font-size:13px;padding:4px 6px}
+.acts table{table-layout:fixed;min-width:560px}.acts td,.acts th{padding:2px 4px;border:1px solid var(--line)}.acts td input{border-color:transparent;background:none}.acts td input:hover,.acts td input:focus{border-color:var(--line)}
+</style>
+
+
+<style>
+.home{max-width:980px;margin:0 auto}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:18px}
+.tiles button{text-align:left;padding:14px;border-radius:10px}.tiles b{display:block;font-size:16px}.tiles span{color:var(--mut);font-size:13px}
+header h1{cursor:pointer}.start #tabs,.start header div{display:none}
+.pick{max-width:980px;margin:24px auto}.pick h3{font-size:13px;color:var(--mut);margin:0 0 6px}.campuses{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.campuses section{margin:0}.campuses h3{margin-top:12px}.events{display:flex;flex-direction:column;gap:6px}.events button{text-align:left;font-weight:600}
+</style>
+
+
+
+</main><style>[hidden]{display:none!important}#gate{max-width:340px;margin:12vh auto;padding:0 16px}#gate form{display:flex;flex-direction:column;gap:8px}
+#account{display:flex;gap:8px;align-items:center;font-size:13px}#account summary{cursor:pointer}#account button,#account input{font-size:13px;padding:5px 8px}</style>
+<div id="gate"><h1>Patchbook</h1><p id="gatemsg" class="note" role="status"></p>
+<form id="signin" hidden><input id="email" type="email" autocomplete="username" placeholder="Email" aria-label="Email" required><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required><button>Sign in</button></form>
+<div id="importer" hidden><input id="seed" type="file" accept=".json" aria-label="Seed file"></div><button id="signout" hidden>Sign out</button></div>
+<div id="account" hidden><span id="state" class="note" role="status"></span><details><summary>Account</summary><form id="newpass"><input id="pw2" type="password" minlength="8" autocomplete="new-password" placeholder="New password" aria-label="New password" required><button>Change password</button></form><button id="out">Sign out</button></details></div>
+<script type="text/template" id="app">
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const full=c=>c==='FOH'?'Front Of House':c;
+const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...k.filter(x=>x!=null&&x!==false));return e};
+const get=(e,k)=>(e.f.find(x=>x[0]===k)||[])[1]||'';
+const ISSUES=JSON.parse($('issues').textContent).map(x=>{const m=x.m;return[x.t,x.d,m&&(m.name?e=>e.name===m.name:e=>e.con===m.con&&e.dir===m.dir&&get(e,m.field)===m.value)]});
+const generic=/^(direct out pre all|stem out)?$/i;
+const label=e=>generic.test(e.name)?(e.note||e.name):e.name;
+const norm=n=>n.toLowerCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
+const parent=D.entries.map((_,i)=>i),find=i=>parent[i]===i?i:parent[i]=find(parent[i]),seen={};
+D.entries.forEach((e,i)=>{const keys=[];if(!generic.test(e.name))keys.push('n:'+norm(e.name));
+ const m=get(e,'Cage-socket').match(/^(\d+)-(\d+)$/);if(e.dir==='in'&&m&&e.name&&(e.con==='FOH'||e.con==='Broadcast'))keys.push('c:'+ +m[1]+'-'+ +m[2]);
+ keys.forEach(k=>k in seen?parent[find(i)]=find(seen[k]):seen[k]=i)});
+const groups={};D.entries.forEach((e,i)=>{if(e.name||e.note)(groups[find(i)]??=[]).push(e)});
+const hay=e=>[label(e),e.name,e.con,e.note,...e.f.map(x=>x.join(' '))].join(' ').toLowerCase();
+const chips=f=>f.filter(x=>x[1]&&x[1]!=='--').map(([k,v])=>el('span',{className:'chip'},el('b',{},k),v));
+const hop=(who,sub,f,note)=>el('div',{className:'hop'},el('div',{className:'who'},full(who),el('small',{},sub)),el('div',{},...chips(f),note&&el('div',{className:'note'},note)));
+const waves=w=>el('div',{className:'card'},el('h2',{},w.name||w.foh[0][1]),el('div',{className:'note'},'Waves chain · server/rack not recorded'),hop('Broadcast','',w.bc),hop('FOH','',w.foh));
+const S=JSON.parse($('sheets').textContent).filter(s=>s.name!=='StageBox Labels'),SHORT=['Front Of House Inputs','Broadcast Inputs','Front Of House Outputs','Broadcast Outputs','Monitor Inputs','Monitor Outputs','Amp Room AES3','Waves','NetIO Dante'];let si=0,sq='',show='all';
+const key=()=>'cols:'+S[si].name;
+function getOrder(width,names){try{const o=JSON.parse(localStorage.getItem(key()));if(o&&o.length===width&&new Set(o).size===width&&o.every(c=>c>=0&&c<width))return o}catch{}
+ const all=[...Array(width).keys()];return names.length===1?[names[0],...all.filter(c=>c!==names[0])]:all}
+function move(order,from,to){if(to<0||to>=order.length||to===from)return;const o=[...order];o.splice(to,0,...o.splice(from,1));try{localStorage.setItem(key(),JSON.stringify(o))}catch{}saved[si]=o;sheet()}
+const saved={};
+function drag(d,k,order){d.dataset.k=k;d.tabIndex=0;d.title='Drag to move this column (or use arrow keys)';
+ d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();move(order,k,k+s);$('sheet').querySelector(`.head [data-k="${k+s}"]`)?.focus()}};
+ let over=null,x0=0,moved=false;const clear=()=>{over?.classList.remove('drop');over=null;d.classList.remove('drag')};
+ d.onpointerdown=e=>{if(e.button)return;x0=e.clientX;moved=false;d.setPointerCapture(e.pointerId);d.classList.add('drag')};
+ d.onpointermove=e=>{if(!d.hasPointerCapture(e.pointerId))return;moved||=Math.abs(e.clientX-x0)>6;if(!moved)return;
+  const b=$('sheet'),r=b.getBoundingClientRect();if(e.clientX>r.right-40)b.scrollLeft+=16;else if(e.clientX<r.left+40)b.scrollLeft-=16;
+  const h=document.elementFromPoint(e.clientX,e.clientY)?.closest('.head td');over?.classList.remove('drop');over=h&&h!==d?h:null;over?.classList.add('drop')};
+ d.onpointerup=()=>{const to=over?+over.dataset.k:null;clear();if(moved&&to!==null)move(order,k,to)};d.onpointercancel=clear}
+function sheet(){const words=sq.toLowerCase().split(/\s+/).filter(Boolean),t=el('table');let first,open=0;
+ const rows=S[si].rows,fixed=['StageBox Labels','Waves Routing'].includes(S[si].name);
+ const width=rows[0][1].reduce((a,c)=>a+c[3],0);
+ const cols=cells=>{let c=0;return cells.map(x=>{const at=c;c+=x[3];return[at,x[0].trim()]})};
+ const hd=cols(rows[0][1]),pick=re=>hd.filter(x=>re.test(x[1])).map(x=>x[0]),names=pick(/name/i),info=[...names,...pick(/note|other patch|direct outs/i)];
+ const order=saved[si]||getOrder(width,names);t.className=names.includes(order[0])?'pin':'';
+ rows.forEach(([n,cells],i)=>{const row=cols(cells),filled=row.filter(x=>x[1]);
+  const title=i===0||filled.some(x=>names.includes(x[0])&&/^(signal )?name$/i.test(x[1]))||(filled.length&&cells.every(c=>!c[0].trim()||c[3]>1))||(filled.length===1&&filled[0][0]===0&&/[a-z]{4}/i.test(filled[0][1]));
+  const free=!title&&!filled.some(x=>info.includes(x[0]));if(free)open++;
+  if(!fixed&&!title&&(show==='used'?free:show==='open'&&!free))return;const hit=words.length&&words.every(w=>cells.map(c=>c[0]).join(' ').toLowerCase().includes(w));
+  const flat=Array.from({length:width},()=>['','',0]);let at=0;cells.forEach(c=>{flat[at]=c;at+=c[3]});
+  const paint=(d,[v,bg,b])=>{if(bg){d.style.background='#'+bg;const x=parseInt(bg,16);d.style.color=(x>>16)*.3+(x>>8&255)*.59+(x&255)*.11>140?'#000':'#fff'}if(b)d.style.fontWeight=700;return d};
+  const banner=title&&i>0&&!filled.some(x=>/^(signal )?name$/i.test(x[1]));
+  const tr=el('tr',{className:hit?'hit':''},...(banner?[el('td',{colSpan:width},el('span',{},filled.map(x=>x[1]).join(' · ')))]:order.map(c=>paint(el('td',{},flat[c][0]),flat[c]))));
+  if(i===0){tr.className+=' head';[...tr.children].forEach((d,k)=>drag(d,k,order))}else if(title)tr.className+=' sec';if(hit)first??=tr;t.append(tr)});
+ $('sheet').replaceChildren(t);$('count').textContent=[!fixed&&`${open} open row(s)`,words.length&&`${t.querySelectorAll('tr.hit').length} matching`].filter(Boolean).join(' · ');
+ $('show').hidden=fixed;
+ if(first){const b=$('sheet');b.scrollTop+=first.getBoundingClientRect().top-b.getBoundingClientRect().top-60}}
+let tab='Start',q='',con='FOH',dir='in',empty=false;
+function results(){const out=$('res');out.replaceChildren();const t=q.toLowerCase().trim();
+ if(!t){out.append(el('p',{className:'note'},'Try "host 1", "kick", "3-11", "galileo" or "talking head".'));return}
+ const words=t.split(/\s+/),has=s=>words.every(w=>s.includes(w));
+ const hits=Object.values(groups).filter(g=>g.some(e=>has(hay(e)))).map(g=>[g,g.some(e=>norm(label(e))===t)?0:g.some(e=>norm(label(e)).includes(t))?1:2]).sort((a,b)=>a[1]-b[1]);
+ const wv=D.waves.filter(w=>has(('waves '+w.name+' '+[...w.bc,...w.foh].flat().join(' ')).toLowerCase()));
+ out.append(el('p',{className:'note'},`${hits.length+wv.length} result(s)`+(hits.length>40?', showing the first 40':'')));
+
+ hits.slice(0,40).forEach(([g])=>out.append(el('div',{className:'card'},el('h2',{},[...new Set(g.map(label))].join(' / ')),
+  ...ISSUES.filter(x=>x[2]&&g.some(x[2])).map(x=>el('div',{className:'warn'},x[0]+'. '+x[1])),
+  ...g.map(e=>hop(e.con,(e.dir==='in'?'Input':'Output')+' · '+label(e),e.f,e.note)))));
+ wv.forEach(w=>out.append(waves(w)))}
+function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
+ const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
+ box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
+function render(){$('tabs').replaceChildren(...['Home','Sheets','Consoles','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
+ const v=$('view');v.replaceChildren();document.body.classList.toggle('start',tab==='Start');
+ if(tab==='Start')startView(v);
+ else if(tab==='Home')homeView(v);
+ else if(tab==='Special Music')musicView(v);
+ else if(tab==='Stage Box Labels')labelsView(v);
+ else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
+ else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'subtabs'},...S.map((s,i)=>el('button',{textContent:SHORT[i]||s.name,ariaPressed:String(i===si),onclick:()=>{si=i;render()}}))),el('div',{className:'row'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];try{localStorage.removeItem(key())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
+ else if(tab==='Consoles'){const s=el('select',{ariaLabel:'Console or device',onchange:e=>{con=e.target.value;if(!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},...[...new Set(D.entries.map(e=>e.con))].map(c=>el('option',{value:c,textContent:full(c),selected:c===con})));
+  v.append(el('div',{className:'row'},s,...['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),el('label',{},el('input',{type:'checkbox',checked:empty,onchange:e=>{empty=e.target.checked;table()}}),' Show unused ports')),el('div',{id:'tbl',className:'card scroll'}));table()}
+ else if(tab==='Waves')v.append(...D.waves.map(waves));
+ else if(tab==='To Do')v.append(el('div',{className:'card'},el('h2',{},'To Do'),...['✓done','Tell normal weekend broadcast apart from special event broadcast','Update the Waves patch info','Special event Special Music tab with assignments for each special music act'].map(t=>el('div',{},t==='✓done'?'☑ Change the Stage Box Labels tab':t.startsWith('Special event Special Music')?'☑ '+t:'☐ '+t))));
+ else v.append(...ISSUES.map(x=>el('div',{className:'card'},el('h2',{},x[0]),el('div',{},x[1]))))}
+
+;
+
+const L=JSON.parse(document.getElementById('labels').textContent),LKEY='stageboxes:wdm-wc-christmas-2026';
+const DEF=()=>[{name:'SB-1',src:'jacks',start:1,size:32,osrc:'mon',ostart:1,osize:8,edit:{},oedit:{}},{name:'SB-2',src:'jacks',start:33,size:32,osrc:'mon',ostart:9,osize:8,edit:{},oedit:{}}];
+let boxes;try{boxes=window.PB?PB.start('box'):JSON.parse(localStorage.getItem(LKEY))}catch{}
+if(!Array.isArray(boxes))boxes=DEF();
+const keep=()=>{if(window.PB)return PB.changed();try{localStorage.setItem(LKEY,JSON.stringify(boxes))}catch{}};
+// one box half (inputs or outputs) as [number, patch name, name to print]
+function half(b,out){const size=out?b.osize:b.size,src=out?b.osrc:b.src,start=out?b.ostart:b.start,edit=out?b.oedit:b.edit;
+ return Array.from({length:size},(_,i)=>{const n=(src==='jacks'||src==='mon'?start:1)+i;
+  const auto=src==='jacks'?L.jacks[n]:src==='mon'?L.outs[n]:src.startsWith('cage')?L.cages[src.slice(4)]?.[n]:'';
+  return[n,auto||'',edit[n]??auto??'']})}
+function labelsView(v){
+ const sel=(label,value,opts,on)=>el('select',{ariaLabel:label,onchange:e=>{on(e.target.value);keep();render()}},...opts.map(([val,t])=>el('option',{value:val,textContent:t,selected:String(val)===String(value)})));
+ const sizes=(n,zero)=>[...new Set([...(zero?[0]:[]),4,8,12,16,24,32,n])].sort((a,b)=>a-b);
+ const status=el('span',{className:'note'});
+ v.append(el('div',{className:'row'},
+  el('button',{textContent:'Export PDF',onclick:()=>exportPdf(status)}),
+  el('button',{textContent:'+ Add stage box',onclick:()=>{boxes.push({name:'SB-'+(boxes.length+1),src:'manual',start:1,size:16,osrc:'manual',ostart:1,osize:0,edit:{},oedit:{}});keep();render()}}),
+  el('button',{textContent:'Reset to SB-1 and SB-2',onclick:e=>{if(e.target.dataset.sure){boxes=DEF();keep();render()}else{e.target.dataset.sure=1;e.target.textContent='Click again to discard changes'}}}),status),
+  el('p',{className:'note'},'Names fill in from the patch. Type over one to override it (highlighted); clear it to go back to the patch name. '+(window.PB?'Changes are shared with everyone.':'Changes are saved in this browser only.')));
+ v.append(el('div',{className:'boxes'},...boxes.map((b,bi)=>{
+  const table=out=>el('table',{className:'lb'},...half(b,out).map(([n,auto,name])=>{const edit=out?b.oedit:b.edit,src=out?b.osrc:b.src;
+    const inp=el('input',{value:name,ariaLabel:`${b.name} ${out?'output':'input'} ${n}`,className:n in edit&&src!=='manual'?'ed':'',oninput:e=>{const t=e.target.value;if(t)edit[n]=t;else delete edit[n];e.target.className=t&&src!=='manual'?'ed':'';keep()},onchange:e=>{if(!e.target.value)e.target.value=auto}});
+    return el('tr',{},el('td',{},String(n)),el('td',{},inp))}));
+  const cageOpts=Object.keys(L.cages).map(c=>['cage'+c,`Console cage ${c}`]);
+  return el('div',{className:'card'},
+   el('div',{className:'row'},el('input',{className:'nm',value:b.name,ariaLabel:'Stage box name',onchange:e=>{b.name=e.target.value;keep()}}),
+    bi>1&&el('button',{textContent:'Remove',onclick:()=>{boxes.splice(bi,1);keep();render()}})),
+   el('div',{className:'row'},
+    sel('Input source',b.src,[['jacks','From mic jacks'],...cageOpts,['manual','Manual']],x=>{b.src=x;b.edit={}}),
+    b.src==='jacks'&&sel('First mic jack',b.start,[...new Set([1,9,17,25,33,41,49,57,65,b.start])].sort((a,c)=>a-c).map(x=>[x,'Starts at '+x]),x=>{b.start=+x;b.edit={}}),
+    sel('Number of inputs',b.size,sizes(b.size).map(x=>[x,x+' inputs']),x=>b.size=+x)),
+   table(false),
+   el('div',{className:'row',style:'margin-top:10px'},
+    sel('Number of outputs',b.osize,sizes(b.osize,true).map(x=>[x,x+' outputs']),x=>b.osize=+x),
+    b.osize>0&&sel('Output source',b.osrc,[['mon','From monitor patch'],['manual','Manual']],x=>{b.osrc=x;b.oedit={}}),
+    b.osize>0&&b.osrc==='mon'&&sel('First output',b.ostart,[1,9,17,25].map(x=>[x,'Starts at '+x]),x=>{b.ostart=+x;b.oedit={}})),
+   b.osize>0&&table(true))})))}
+function buildPdf(){
+ const doc=new jspdf.jsPDF({unit:'pt',format:'letter'}),NW=55,MW=94,RH=22,GAP=50,x0=(612-2*(NW+MW)-GAP)/2;let first=true;
+ for(const out of[false,true]){const list=boxes.filter(b=>(out?b.osize:b.size)>0);
+  for(let p=0;p<list.length;p+=2){if(!first)doc.addPage();first=false;
+   list.slice(p,p+2).forEach((b,k)=>{const x=x0+k*(NW+MW+GAP);let y=36;
+    doc.setFont('helvetica','normal').setFontSize(13).setTextColor(0).text(b.name+(out?' Outputs':''),x+(NW+MW)/2,28,{align:'center'});
+    [[out?'Output #':'Snake #','','Name'],...half(b,out)].forEach(([n,,name],i)=>{
+     doc.setDrawColor(150).setLineWidth(.5).setFillColor(i?219:189).rect(x,y,NW,RH,'FD');
+     const g=i?(i%2?255:245):189;doc.setFillColor(g).rect(x+NW,y,MW,RH,'FD');
+     doc.setTextColor(0).setFont('helvetica',i?'normal':'bold');let s=12;doc.setFontSize(s);
+     while(s>5&&doc.getTextWidth(String(name))>MW-6)doc.setFontSize(s-=.25);
+     doc.text(String(name),x+NW+MW/2,y+15,{align:'center'});doc.setFontSize(12);
+     doc.text(String(n),i?x+NW-6:x+NW/2,y+15,{align:i?'right':'center'});y+=RH})})}}
+ return doc}
+async function exportPdf(status){
+ try{status.textContent='Building PDF…';await saveFile('Stage Box Labels.pdf',buildPdf().output('blob'));status.textContent='Saved. Print at 100% / actual size.'}
+ catch(e){status.textContent='PDF not saved ('+(e?.code||e?.message||'declined')+').'}}
+
+;
+
+const MKEY='special-music:wdm-wc-christmas-2026:2',SHEETS=JSON.parse(document.getElementById('music').textContent);
+let acts,day='';const opened=new Set();try{acts=window.PB?PB.start('act'):JSON.parse(localStorage.getItem(MKEY))}catch{}
+if(!Array.isArray(acts)){acts=structuredClone(SHEETS);
+ try{(JSON.parse(localStorage.getItem('special-music:wdm-wc-christmas-2026'))||[]).filter(a=>a.name).forEach(a=>acts.push({name:a.name,when:'',note:'',rows:Array.from({length:12},(_,i)=>{const r=a.rows?.[i+1]||{};return{name:[r.who,r.note].filter(Boolean).join(', '),snake:String(i+1),patch:String(i+1),mic:r.mic||''}})}))}catch{}}
+// rehearsal times added later also reach a copy this browser already saved
+// a saved copy may hold an earlier a.m./p.m. marking
+acts.forEach(x=>{const y=SHEETS.find(s=>s.name===x.name);if(y&&[x.rehearsal+'a',x.rehearsal+'p',x.rehearsal?.replace(/a$/,'p')].includes(y.rehearsal))x.rehearsal=y.rehearsal});
+acts.forEach(x=>x.rehearsal||=SHEETS.find(y=>y.name===x.name)?.rehearsal||'');
+function musicView(v){const keep=()=>{if(window.PB)return PB.changed();try{localStorage.setItem(MKEY,JSON.stringify(acts))}catch{}};
+ const field=(o,k,label,cls)=>el('input',{value:o[k]||'',ariaLabel:label,className:cls||'',placeholder:cls?label:'',oninput:e=>{o[k]=e.target.value;keep()}});
+ const dayOf=a=>(a.when||'').split(',').slice(0,2).join(',').trim(),days=[...new Set(acts.map(dayOf).filter(Boolean))];
+ if(!days.includes(day))day='';
+ const blank=i=>({name:i===7?'Piano Top':i===8?'Piano Bottom':'',snake:String(i+1),patch:String(i+1),mic:i===7||i===8?'DPA 4099':''});
+ const all=on=>{acts.forEach(a=>on?opened.add(a):opened.delete(a));render()};
+ v.append(el('div',{className:'row'},el('select',{ariaLabel:'Day',onchange:e=>{day=e.target.value;render()}},...['',...days].map(d=>el('option',{value:d,textContent:d||'All days',selected:d===day}))),
+   el('button',{textContent:'+ Add act',onclick:()=>{const a={name:'',when:day,rehearsal:'',note:'',rows:Array.from({length:12},(_,i)=>blank(i))};acts.push(a);opened.add(a);keep();render()}}),
+   el('button',{textContent:'Expand all',onclick:()=>all(true)}),el('button',{textContent:'Collapse all',onclick:()=>all(false)}),
+   el('span',{className:'note'},window.PB?'Edits are shared with everyone.':'Edits are saved in this browser only.')),
+  el('div',{className:'acts'},...acts.filter(a=>!day||dayOf(a)===day).map(a=>{
+   const title=el('b',{}),times=el('span',{className:'note'});
+   const head=()=>{title.textContent=a.name||'New act';title.className=a.done?'done':'';times.textContent=`Service: ${a.when||'not set'} · Rehearsal: ${a.rehearsal||'not set'}`};head();
+   const labelled=(k,label,cls)=>{const f=field(a,k,label,cls);f.addEventListener('input',head);return el('label',{},label,f)};
+   const d=el('details',{className:'card',open:opened.has(a),ontoggle:()=>{d.open?opened.add(a):opened.delete(a)}},el('summary',{},title,times),
+    el('div',{className:'meta'},labelled('name','Act name','an'),labelled('when','Service day and time','w'),labelled('rehearsal','Rehearsal day and time','r'),labelled('note','Notes','x')),
+    el('div',{className:'row'},el('button',{textContent:a.done?'✓ Done':'Mark done',ariaPressed:String(!!a.done),onclick:()=>{a.done=!a.done;keep();render()}}),
+     el('button',{textContent:'Remove',onclick:e=>{if(e.target.dataset.sure){acts.splice(acts.indexOf(a),1);keep();render()}else{e.target.dataset.sure=1;e.target.textContent='Click again to remove'}}})),
+    el('div',{className:'scroll'},el('table',{},el('tr',{},...[['Name','28%'],['SubSnake Input','18%'],['Console Patch','18%'],['Mic','36%']].map(([t,w])=>el('th',{style:'width:'+w},t))),
+     ...a.rows.map((r,i)=>el('tr',{},...[['name','Name'],['snake','SubSnake input'],['patch','Console patch'],['mic','Mic']].map(([k,l])=>el('td',{},field(r,k,`${a.name} ${l} row ${i+1}`))))))));
+   return d}))) }
+
+;
+
+const go=n=>{tab=n;render()};
+// add campuses, venues and events here as their patch is loaded
+const TREE={'West Des Moines':{'Worship Center':['Christmas 2026'],Chapel:[],Bridge:[],'The Well':[]},Ankeny:{},Waukee:{},'Hope+Elim':{},Grimes:{},'Iowa City':{},Ames:{}};
+function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'note'},'Choose a campus, venue and event.'),
+ el('div',{className:'campuses'},...Object.entries(TREE).map(([campus,venues])=>el('section',{className:'card'},el('h2',{},campus),
+  ...Object.entries(venues).map(([venue,events])=>el('div',{},el('h3',{},venue),el('div',{className:'events'},...events.map(n=>el('button',{onclick:()=>go('Home')},n)),!events.length&&el('div',{className:'note'},'No patch added yet')))),
+  !Object.keys(venues).length&&el('div',{className:'note'},'No patch added yet'))))))}
+function homeView(v){
+ const find=el('input',{type:'search',id:'q',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',onkeydown:e=>{if(e.key==='Enter'&&find.value.trim()){q=find.value;go('Search')}}});
+ const tiles=[['Sheets','The full patch, tab by tab'],['Consoles','Inputs and outputs for each console'],['Waves','Chains and inserts'],
+  ['Stage Box Labels','Edit and export printable labels'],['Special Music','Each act’s patch and rehearsal time'],['Check These',ISSUES.length+' conflicts and gaps to confirm']];
+ const today=new Date();today.setHours(0,0,0,0);
+ const soon=acts.map(a=>{const m=(a.rehearsal||'').match(/Dec (\d+),?\s+(\d+)(?::(\d\d))?\s*([ap])/i);if(!m||a.done)return;
+   return{a,at:new Date(2026,11,+m[1],+m[2]%12+(m[4].toLowerCase()==='p'?12:0),+m[3]||0)}}).filter(x=>x&&x.at>=today).sort((x,y)=>x.at-y.at);
+ v.append(el('div',{className:'home'},el('div',{className:'row'},find),
+  el('div',{className:'tiles'},...tiles.map(([n,d])=>el('button',{onclick:()=>go(n)},el('b',{},n),el('span',{},d)))),
+  soon.length>0&&el('div',{className:'card'},el('h2',{},'Upcoming special music rehearsals'),
+   el('table',{},...soon.map(({a})=>el('tr',{},el('td',{},el('button',{textContent:a.name,onclick:()=>{opened.add(a);day='';go('Special Music')}})),el('td',{},a.rehearsal)))))))}
+document.querySelector('header h1').onclick=()=>go('Start');
+document.querySelector('header div').prepend(el('button',{textContent:'← All events',onclick:()=>go('Start')}));
+
+;
+
+async function saveFile(filename,blob){
+ if(window.claude){if(typeof window.claude.use!=='function')throw new Error('this view cannot save files');const dl=await window.claude.use('downloads');if(!dl)throw new Error('downloads not available');await dl.save({filename,data:blob});return}
+ const a=el('a',{href:URL.createObjectURL(blob),download:filename});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+render();
+</script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>const CONFIG={"url": "https://yuffsvjmpbcvvceeppby.supabase.co", "key": "sb_publishable_YcJtv_NuNYiony39QkjgNw_kdbwVDKT"};</script>
+<script src="sync.js"></script>
+</body></html>

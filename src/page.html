@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patchbook</title>
+<meta name="claude:search" content="A searchable audio console patch sheet. Type a source or port to see its path across consoles, browse each console's ports, and review flagged conflicts.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#2457d6;--warn:#8a5300;--wbg:#fff3da}
+@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#7ea2ff;--warn:#ffcb70;--wbg:#33270f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1400px;margin:0 auto;padding:16px}h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 6px}
+select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}label{color:var(--mut);font-size:13px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+#q{width:100%;font-size:18px;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.hop{display:flex;gap:10px;border-top:1px solid var(--line);padding:8px 0 2px}.who{width:130px;flex:none;font-weight:600;font-size:13px}.who small{display:block;color:var(--mut);font-weight:400}
+.hop>div:last-child{min-width:0}.chip{display:inline-block;margin:0 6px 4px 0;padding:1px 8px;border:1px solid var(--line);border-radius:6px}.chip b{font-weight:400;color:var(--mut);font-size:12px;margin-right:5px}
+.note{color:var(--mut);font-size:13px}.warn{background:var(--wbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);text-align:left;padding:6px 8px;vertical-align:top}th{color:var(--mut);font-size:12px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}header h1{margin:0}header div{display:flex;flex-wrap:wrap;gap:6px}header button{font-size:13px;padding:5px 8px}header select{font-size:13px;padding:5px 8px}
+#tabs{gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}#tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mut)}#tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--acc)}
+#tabs button.last{margin-left:auto}
+</style></head><body><main>
+<header><h1>Patchbook</h1><div><select aria-label="Campus"><option>West Des Moines</option></select><select aria-label="Venue"><option>Worship Center</option></select><select aria-label="Event"><option>Christmas 2026</option></select></div></header>
+<div class="row" id="tabs"></div><div id="view"></div>
+<style>
+.sheet{overflow:auto;max-height:75vh;background:var(--card);border:1px solid var(--line);border-radius:10px}.sheet table{border-collapse:separate;border-spacing:0;width:auto;min-width:100%;font-size:13px}
+.sheet td{border:0 solid var(--line);border-width:0 1px 1px 0;white-space:nowrap;padding:3px 8px}.sheet td.n{color:var(--mut);font-size:11px;text-align:right;position:sticky;left:0;background:var(--card)}
+.sheet tr.hit td:not(.n){outline:2px solid var(--acc);outline-offset:-2px}.sheet tr.head td{position:sticky;top:0;z-index:1;font-weight:700}.sheet tr.head td:not([style*=background]){background:var(--card)}#subtabs button{font-size:13px;padding:5px 9px}
+#subtabs{gap:6px}#subtabs button{border-radius:99px}details.card{padding:8px 12px}summary{cursor:pointer}
+.sheet td{padding:2px 8px}.sheet tr:nth-child(even) td:not([style*=background]){background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+.sheet tr.sec td{font-weight:700;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.sheet .head td{cursor:grab;user-select:none;touch-action:none}.sheet .head td.drag{opacity:.5}.sheet .head td.drop{box-shadow:inset 0 0 0 2px var(--acc)}
+.sheet table.pin td:first-child{position:sticky;left:0;z-index:1;font-weight:600;border-right-width:2px}.sheet table.pin td:first-child:not([style*=background]){background:var(--card)}.sheet table.pin .head td:first-child{z-index:2}
+.sheet tr.sec td[colspan]{position:static}.sheet tr.sec td span{position:sticky;left:8px}.sheet table.pin tr.sec td:first-child:not([style*=background]){background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+</style>
+<script type="application/json" id="sheets">__SHEETS__</script>
+<script type="application/json" id="issues">__ISSUES__</script>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const full=c=>c==='FOH'?'Front Of House':c;
+const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...k.filter(x=>x!=null&&x!==false));return e};
+const get=(e,k)=>(e.f.find(x=>x[0]===k)||[])[1]||'';
+const ISSUES=JSON.parse($('issues').textContent).map(x=>{const m=x.m;return[x.t,x.d,m&&(m.name?e=>e.name===m.name:e=>e.con===m.con&&e.dir===m.dir&&get(e,m.field)===m.value)]});
+const generic=/^(direct out pre all|stem out)?$/i;
+const label=e=>generic.test(e.name)?(e.note||e.name):e.name;
+const norm=n=>n.toLowerCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
+const parent=D.entries.map((_,i)=>i),find=i=>parent[i]===i?i:parent[i]=find(parent[i]),seen={};
+D.entries.forEach((e,i)=>{const keys=[];if(!generic.test(e.name))keys.push('n:'+norm(e.name));
+ const m=get(e,'Cage-socket').match(/^(\d+)-(\d+)$/);if(e.dir==='in'&&m&&e.name&&(e.con==='FOH'||e.con==='Broadcast'))keys.push('c:'+ +m[1]+'-'+ +m[2]);
+ keys.forEach(k=>k in seen?parent[find(i)]=find(seen[k]):seen[k]=i)});
+const groups={};D.entries.forEach((e,i)=>{if(e.name||e.note)(groups[find(i)]??=[]).push(e)});
+const hay=e=>[label(e),e.name,e.con,e.note,...e.f.map(x=>x.join(' '))].join(' ').toLowerCase();
+const chips=f=>f.filter(x=>x[1]&&x[1]!=='--').map(([k,v])=>el('span',{className:'chip'},el('b',{},k),v));
+const hop=(who,sub,f,note)=>el('div',{className:'hop'},el('div',{className:'who'},full(who),el('small',{},sub)),el('div',{},...chips(f),note&&el('div',{className:'note'},note)));
+const waves=w=>el('div',{className:'card'},el('h2',{},w.name||w.foh[0][1]),el('div',{className:'note'},'Waves chain · server/rack not recorded'),hop('Broadcast','',w.bc),hop('FOH','',w.foh));
+const S=JSON.parse($('sheets').textContent).filter(s=>s.name!=='StageBox Labels'),SHORT=['Front Of House Inputs','Broadcast Inputs','Front Of House Outputs','Broadcast Outputs','Monitor Inputs','Monitor Outputs','Amp Room AES3','Waves','NetIO Dante'];let si=0,sq='',show='all';
+const key=()=>'cols:'+S[si].name;
+function getOrder(width,names){try{const o=JSON.parse(localStorage.getItem(key()));if(o&&o.length===width&&new Set(o).size===width&&o.every(c=>c>=0&&c<width))return o}catch{}
+ const all=[...Array(width).keys()];return names.length===1?[names[0],...all.filter(c=>c!==names[0])]:all}
+function move(order,from,to){if(to<0||to>=order.length||to===from)return;const o=[...order];o.splice(to,0,...o.splice(from,1));try{localStorage.setItem(key(),JSON.stringify(o))}catch{}saved[si]=o;sheet()}
+const saved={};
+function drag(d,k,order){d.dataset.k=k;d.tabIndex=0;d.title='Drag to move this column (or use arrow keys)';
+ d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();move(order,k,k+s);$('sheet').querySelector(`.head [data-k="${k+s}"]`)?.focus()}};
+ let over=null,x0=0,moved=false;const clear=()=>{over?.classList.remove('drop');over=null;d.classList.remove('drag')};
+ d.onpointerdown=e=>{if(e.button)return;x0=e.clientX;moved=false;d.setPointerCapture(e.pointerId);d.classList.add('drag')};
+ d.onpointermove=e=>{if(!d.hasPointerCapture(e.pointerId))return;moved||=Math.abs(e.clientX-x0)>6;if(!moved)return;
+  const b=$('sheet'),r=b.getBoundingClientRect();if(e.clientX>r.right-40)b.scrollLeft+=16;else if(e.clientX<r.left+40)b.scrollLeft-=16;
+  const h=document.elementFromPoint(e.clientX,e.clientY)?.closest('.head td');over?.classList.remove('drop');over=h&&h!==d?h:null;over?.classList.add('drop')};
+ d.onpointerup=()=>{const to=over?+over.dataset.k:null;clear();if(moved&&to!==null)move(order,k,to)};d.onpointercancel=clear}
+function sheet(){const words=sq.toLowerCase().split(/\s+/).filter(Boolean),t=el('table');let first,open=0;
+ const rows=S[si].rows,fixed=['StageBox Labels','Waves Routing'].includes(S[si].name);
+ const width=rows[0][1].reduce((a,c)=>a+c[3],0);
+ const cols=cells=>{let c=0;return cells.map(x=>{const at=c;c+=x[3];return[at,x[0].trim()]})};
+ const hd=cols(rows[0][1]),pick=re=>hd.filter(x=>re.test(x[1])).map(x=>x[0]),names=pick(/name/i),info=[...names,...pick(/note|other patch|direct outs/i)];
+ const order=saved[si]||getOrder(width,names);t.className=names.includes(order[0])?'pin':'';
+ rows.forEach(([n,cells],i)=>{const row=cols(cells),filled=row.filter(x=>x[1]);
+  const title=i===0||filled.some(x=>names.includes(x[0])&&/^(signal )?name$/i.test(x[1]))||(filled.length&&cells.every(c=>!c[0].trim()||c[3]>1))||(filled.length===1&&filled[0][0]===0&&/[a-z]{4}/i.test(filled[0][1]));
+  const free=!title&&!filled.some(x=>info.includes(x[0]));if(free)open++;
+  if(!fixed&&!title&&(show==='used'?free:show==='open'&&!free))return;const hit=words.length&&words.every(w=>cells.map(c=>c[0]).join(' ').toLowerCase().includes(w));
+  const flat=Array.from({length:width},()=>['','',0]);let at=0;cells.forEach(c=>{flat[at]=c;at+=c[3]});
+  const paint=(d,[v,bg,b])=>{if(bg){d.style.background='#'+bg;const x=parseInt(bg,16);d.style.color=(x>>16)*.3+(x>>8&255)*.59+(x&255)*.11>140?'#000':'#fff'}if(b)d.style.fontWeight=700;return d};
+  const banner=title&&i>0&&!filled.some(x=>/^(signal )?name$/i.test(x[1]));
+  const tr=el('tr',{className:hit?'hit':''},...(banner?[el('td',{colSpan:width},el('span',{},filled.map(x=>x[1]).join(' · ')))]:order.map(c=>paint(el('td',{},flat[c][0]),flat[c]))));
+  if(i===0){tr.className+=' head';[...tr.children].forEach((d,k)=>drag(d,k,order))}else if(title)tr.className+=' sec';if(hit)first??=tr;t.append(tr)});
+ $('sheet').replaceChildren(t);$('count').textContent=[!fixed&&`${open} open row(s)`,words.length&&`${t.querySelectorAll('tr.hit').length} matching`].filter(Boolean).join(' · ');
+ $('show').hidden=fixed;
+ if(first){const b=$('sheet');b.scrollTop+=first.getBoundingClientRect().top-b.getBoundingClientRect().top-60}}
+let tab='Start',q='',con='FOH',dir='in',empty=false;
+function results(){const out=$('res');out.replaceChildren();const t=q.toLowerCase().trim();
+ if(!t){out.append(el('p',{className:'note'},'Try "host 1", "kick", "3-11", "galileo" or "talking head".'));return}
+ const words=t.split(/\s+/),has=s=>words.every(w=>s.includes(w));
+ const hits=Object.values(groups).filter(g=>g.some(e=>has(hay(e)))).map(g=>[g,g.some(e=>norm(label(e))===t)?0:g.some(e=>norm(label(e)).includes(t))?1:2]).sort((a,b)=>a[1]-b[1]);
+ const wv=D.waves.filter(w=>has(('waves '+w.name+' '+[...w.bc,...w.foh].flat().join(' ')).toLowerCase()));
+ out.append(el('p',{className:'note'},`${hits.length+wv.length} result(s)`+(hits.length>40?', showing the first 40':'')));
+
+ hits.slice(0,40).forEach(([g])=>out.append(el('div',{className:'card'},el('h2',{},[...new Set(g.map(label))].join(' / ')),
+  ...ISSUES.filter(x=>x[2]&&g.some(x[2])).map(x=>el('div',{className:'warn'},x[0]+'. '+x[1])),
+  ...g.map(e=>hop(e.con,(e.dir==='in'?'Input':'Output')+' · '+label(e),e.f,e.note)))));
+ wv.forEach(w=>out.append(waves(w)))}
+function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
+ const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
+ box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
+function render(){$('tabs').replaceChildren(...['Home','Sheets','Consoles','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
+ const v=$('view');v.replaceChildren();document.body.classList.toggle('start',tab==='Start');
+ if(tab==='Start')startView(v);
+ else if(tab==='Home')homeView(v);
+ else if(tab==='Special Music')musicView(v);
+ else if(tab==='Stage Box Labels')labelsView(v);
+ else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
+ else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'subtabs'},...S.map((s,i)=>el('button',{textContent:SHORT[i]||s.name,ariaPressed:String(i===si),onclick:()=>{si=i;render()}}))),el('div',{className:'row'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];try{localStorage.removeItem(key())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
+ else if(tab==='Consoles'){const s=el('select',{ariaLabel:'Console or device',onchange:e=>{con=e.target.value;if(!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},...[...new Set(D.entries.map(e=>e.con))].map(c=>el('option',{value:c,textContent:full(c),selected:c===con})));
+  v.append(el('div',{className:'row'},s,...['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),el('label',{},el('input',{type:'checkbox',checked:empty,onchange:e=>{empty=e.target.checked;table()}}),' Show unused ports')),el('div',{id:'tbl',className:'card scroll'}));table()}
+ else if(tab==='Waves')v.append(...D.waves.map(waves));
+ else if(tab==='To Do')v.append(el('div',{className:'card'},el('h2',{},'To Do'),...['✓done','Tell normal weekend broadcast apart from special event broadcast','Update the Waves patch info','Special event Special Music tab with assignments for each special music act'].map(t=>el('div',{},t==='✓done'?'☑ Change the Stage Box Labels tab':t.startsWith('Special event Special Music')?'☑ '+t:'☐ '+t))));
+ else v.append(...ISSUES.map(x=>el('div',{className:'card'},el('h2',{},x[0]),el('div',{},x[1]))))}
+</script>
+<script type="application/json" id="labels">__LABELS__</script>
+__LABELJS__
+<script type="application/json" id="music">__MUSIC__</script>
+__MUSICJS__
+__HOMEJS__
+__BACKUPJS__</main></body></html>

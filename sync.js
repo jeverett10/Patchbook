@@ -1,0 +1,118 @@
+// Sign-in, loading and live sync for the hosted version. No patch data lives in this file.
+(()=>{
+const EVENT='wdm-wc-christmas-2026';
+const db=supabase.createClient(CONFIG.url,CONFIG.key);
+const $=i=>document.getElementById(i);
+const gate=$('gate'),msg=$('gatemsg'),state=$('state');
+const copy=x=>JSON.parse(JSON.stringify(x));
+const isObj=x=>x!==null&&typeof x==='object';
+
+// ---- change tracking -------------------------------------------------------
+// what differs between the last synced copy and the live object, as [{p:path,v:value}]
+function diff(a,b,p=[],out=[]){
+ if(!isObj(a)||!isObj(b)||Array.isArray(a)!==Array.isArray(b)||(Array.isArray(a)&&a.length!==b.length)){
+  if(JSON.stringify(a)!==JSON.stringify(b))out.push(b===undefined?{p}:{p,v:copy(b)});return out}
+ for(const k of new Set([...Object.keys(a),...Object.keys(b)]))diff(a[k],b[k],[...p,k],out);
+ return out}
+function apply(obj,changes){for(const c of changes){let o=obj;for(const k of c.p.slice(0,-1))o=o?.[k];if(!o)continue;
+ const k=c.p.at(-1);if('v' in c)o[k]=copy(c.v);else delete o[k]}}
+// update in place so the inputs on screen keep pointing at the same objects
+function assign(t,s){for(const k of Object.keys(t))if(!(k in s))delete t[k];
+ for(const[k,v]of Object.entries(s)){if(isObj(v)&&isObj(t[k])&&Array.isArray(v)===Array.isArray(t[k])){assign(t[k],v);if(Array.isArray(v))t[k].length=v.length}else t[k]=copy(v)}}
+
+const items=new Map(); // "kind/id" -> {kind,id,pos,obj,base,isNew,gone,busy}
+const list=kind=>kind==='act'?acts:boxes;
+function track(row){const it={kind:row.kind,id:row.id,pos:row.pos,obj:copy(row.value),base:copy(row.value),isNew:false,gone:false,busy:false};
+ items.set(it.kind+'/'+it.id,it);return it}
+const pending=it=>it.isNew||it.gone||diff(it.base,it.obj).length>0;
+function scan(){ // notice acts and boxes added or removed by the page
+ for(const kind of['act','box']){const now=list(kind);
+  for(const obj of now)if(![...items.values()].some(i=>i.obj===obj)){
+   const id=crypto.randomUUID();items.set(kind+'/'+id,{kind,id,pos:Date.now(),obj,base:{},isNew:true,gone:false,busy:false})}
+  for(const it of items.values())if(it.kind===kind&&!it.deleted&&!now.includes(it.obj))it.gone=true}}
+
+let timer,failed=false;
+function status(){const n=[...items.values()].some(i=>!i.deleted&&(i.busy||pending(i)));
+ state.textContent=failed?'Not saved — retrying':n?'Saving…':'Saved'}
+function changed(){scan();status();clearTimeout(timer);timer=setTimeout(flush,500)}
+async function flush(){
+ let again=false;failed=false;
+ for(const it of items.values()){
+  if(it.deleted||!pending(it))continue;
+  if(it.busy){again=true;continue}
+  it.busy=true;status();
+  const where={event:EVENT,kind:it.kind,id:it.id};
+  const sent=copy(it.obj);let res;
+  try{
+   if(it.gone){res=it.isNew?{}:await db.from('items').update({deleted:true}).match(where);if(!res.error)it.deleted=true}
+   else if(it.isNew){res=await db.from('items').insert({...where,pos:it.pos,value:sent});if(!res.error){it.isNew=false;it.base=sent}}
+   else{res=await db.rpc('change_item',{p_event:EVENT,p_kind:it.kind,p_id:it.id,p_changes:diff(it.base,sent)});if(!res.error)it.base=sent}
+  }catch(e){res={error:e}}
+  it.busy=false;
+  if(res.error){failed=true;console.warn(res.error)}else if(!it.deleted){if(pending(it))again=true;await pull(it.kind,it.id)}
+ }
+ status();if(failed||again){clearTimeout(timer);timer=setTimeout(flush,failed?5000:200)}}
+
+// ---- changes from other people --------------------------------------------
+function merge(row){const key=row.kind+'/'+row.id;let it=items.get(key);
+ if(row.deleted){if(it&&!it.deleted){it.deleted=true;const l=list(it.kind),i=l.indexOf(it.obj);if(i>=0){l.splice(i,1);return true}}return false}
+ if(!it){it=track(row);const l=list(it.kind);let i=l.findIndex(o=>[...items.values()].find(x=>x.obj===o)?.pos>row.pos);l.splice(i<0?l.length:i,0,it.obj);return true}
+ if(it.busy||it.gone||it.deleted||!diff(it.base,row.value).length)return false;
+ const mine=diff(it.base,it.obj);it.base=copy(row.value);assign(it.obj,row.value);apply(it.obj,mine);return true}
+let stale=false;
+const typing=()=>$('view').contains(document.activeElement)&&document.activeElement.matches('input:not([type=checkbox]),textarea,select');
+function redraw(){if(typing()){stale=true;return}stale=false;render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(stale&&!typing())redraw()},100));
+async function pull(kind,id){const{data,error}=await db.from('items').select('*').match({event:EVENT,kind,id});
+ if(!error&&data[0]&&merge(data[0]))redraw()}
+async function pullAll(){const{data,error}=await db.from('items').select('*').eq('event',EVENT).order('pos');
+ if(!error&&data.map(merge).some(Boolean))redraw()}
+
+// ---- loading ---------------------------------------------------------------
+let rows=[];
+window.PB={changed,start(kind){return rows.filter(r=>r.kind===kind&&!r.deleted).map(r=>track(r).obj)}};
+function show(html){gate.hidden=false;for(const id of['signin','importer','signout'])$(id).hidden=id!==html}
+async function load(){
+ const{data:{session}}=await db.auth.getSession();
+ if(!session){show('signin');return}
+ msg.textContent='Loading…';
+ const me=await db.from('members').select('is_admin');
+ if(me.error){msg.textContent='Could not reach the database: '+me.error.message;return}
+ if(!me.data.length){msg.textContent=session.user.email+' is not on the member list. Ask your admin to add it.';show('signout');return}
+ const patch=await db.from('patch').select('key,value').eq('event',EVENT);
+ const got=await db.from('items').select('*').eq('event',EVENT).order('pos');
+ if(patch.error||got.error){msg.textContent='Could not load: '+(patch.error||got.error).message;show('signout');return}
+ const P=Object.fromEntries(patch.data.map(r=>[r.key,r.value]));
+ if(!['data','sheets','labels','issues'].every(k=>k in P)){
+  msg.textContent=me.data[0].is_admin?'No patch loaded yet. Choose your patchbook-seed.json file.':'No patch loaded yet. Ask your admin to import it.';
+  show(me.data[0].is_admin?'importer':'signout');return}
+ rows=got.data;start(P)}
+function start(P){
+ for(const k of['data','sheets','labels','issues'])$(k).textContent=JSON.stringify(P[k]);
+ $('music').textContent='[]';
+ const s=document.createElement('script');s.textContent=$('app').textContent;document.body.append(s);
+ gate.hidden=true;msg.textContent='';$('account').hidden=false;document.querySelector('header div').after($('account'));status();
+ db.channel('items').on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'event=eq.'+EVENT},p=>{if(p.new?.id&&merge(p.new))redraw()})
+  .subscribe(s=>{if(s==='SUBSCRIBED')pullAll()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullAll()});
+ setInterval(()=>{if(!document.hidden)pullAll()},60000);
+ window.addEventListener('beforeunload',e=>{if([...items.values()].some(i=>!i.deleted&&pending(i)))e.preventDefault()})}
+
+async function importSeed(file){
+ try{msg.textContent='Importing…';const seed=JSON.parse(await file.text());
+  const patch=['data','sheets','labels','issues'].map(key=>{if(!seed[key])throw new Error('not a Patchbook seed file');return{event:EVENT,key,value:seed[key]}});
+  const items=[...seed.acts.map((value,i)=>({event:EVENT,kind:'act',id:'act'+i,pos:i,value})),...seed.boxes.map((value,i)=>({event:EVENT,kind:'box',id:'box'+i,pos:i,value}))];
+  let r=await db.from('items').upsert(items,{onConflict:'event,kind,id',ignoreDuplicates:true});if(r.error)throw r.error;
+  r=await db.from('patch').upsert(patch,{onConflict:'event,key'});if(r.error)throw r.error;
+  await load()}catch(e){msg.textContent='Import failed: '+e.message}}
+
+$('signin').onsubmit=async e=>{e.preventDefault();msg.textContent='Signing in…';
+ const{error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+ if(error)msg.textContent=error.message;else{$('password').value='';load()}};
+$('seed').onchange=e=>e.target.files[0]&&importSeed(e.target.files[0]);
+const out=async()=>{await db.auth.signOut();location.reload()};
+$('signout').onclick=out;$('out').onclick=out;
+$('newpass').onsubmit=async e=>{e.preventDefault();const{error}=await db.auth.updateUser({password:$('pw2').value});
+ state.textContent=error?error.message:'Password changed';if(!error){$('pw2').value='';e.target.closest('details').open=false}};
+load();
+})();
