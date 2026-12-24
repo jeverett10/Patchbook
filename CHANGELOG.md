@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.22] - 2026-12-24
+
+### Added
+
+- You can now type straight into cells on the Sheets tab, and changes are shared with other engineers.
+
 ## [0.1.21] - 2026-12-23
 
 ### Added

@@ -63,8 +63,10 @@ function merge(row){const key=row.kind+'/'+row.id;let it=items.get(key);
  if(it.busy||it.gone||it.deleted||!diff(it.base,row.value).length)return false;
  const mine=diff(it.base,it.obj);it.base=copy(row.value);assign(it.obj,row.value);apply(it.obj,mine);return true}
 let stale=false;
-const typing=()=>$('view').contains(document.activeElement)&&document.activeElement.matches('input:not([type=checkbox]),textarea,select');
-function redraw(){if(typing()){stale=true;return}stale=false;render()}
+const typing=()=>$('view').contains(document.activeElement)&&document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]');
+function redraw(){if(typing()){stale=true;return}stale=false;
+ // keep the sheet where it was scrolled to
+ const a=$('sheet'),x=a?.scrollLeft,y=a?.scrollTop;render();const b=$('sheet');if(a&&b){b.scrollLeft=x;b.scrollTop=y}}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(stale&&!typing())redraw()},100));
 async function pull(kind,id){const{data,error}=await db.from('items').select('*').match({event:EVENT,kind,id});
  if(!error&&data[0]&&merge(data[0]))redraw()}
