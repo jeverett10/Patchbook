@@ -22,14 +22,14 @@ function assign(t,s){for(const k of Object.keys(t))if(!(k in s))delete t[k];
  for(const[k,v]of Object.entries(s)){if(isObj(v)&&isObj(t[k])&&Array.isArray(v)===Array.isArray(t[k])){assign(t[k],v);if(Array.isArray(v))t[k].length=v.length}else t[k]=copy(v)}}
 
 const items=new Map(); // "kind/id" -> {kind,id,pos,obj,base,isNew,gone,busy}
-const list=kind=>kind==='act'?acts:kind==='box'?boxes:cells;
+const list=kind=>kind==='act'?acts:kind==='box'?boxes:kind==='ok'?oks:kind==='wave'?waveItems:cells;
 function track(row){const it={kind:row.kind,id:row.id,pos:row.pos,obj:copy(row.value),base:copy(row.value),isNew:false,gone:false,busy:false};
  items.set(it.kind+'/'+it.id,it);return it}
 const pending=it=>it.isNew||it.gone||diff(it.base,it.obj).length>0;
 function scan(){ // notice acts, boxes and cell edits added or removed by the page
- for(const kind of['act','box','cell']){const now=list(kind);
+ for(const kind of['act','box','cell','ok','wave']){const now=list(kind);
   for(const obj of now)if(![...items.values()].some(i=>i.obj===obj)){
-   const id=kind==="cell"?obj.key:crypto.randomUUID(); /* one row per cell */
+   const id=obj.key||crypto.randomUUID(); /* one row per cell, allowed check or Waves entry */
    items.set(kind+'/'+id,{kind,id,pos:Date.now(),obj,base:{},isNew:true,gone:false,busy:false})}
   for(const it of items.values())if(it.kind===kind&&!it.deleted&&!now.includes(it.obj))it.gone=true}}
 
@@ -98,7 +98,7 @@ function start(P){
  for(const k of['data','sheets','labels','issues'])$(k).textContent=JSON.stringify(P[k]);
  $('music').textContent='[]';
  const s=document.createElement('script');s.textContent=$('app').textContent;document.body.append(s);
- gate.hidden=true;msg.textContent='';$('account').hidden=false;document.querySelector('header div').after($('account'));status();
+ gate.hidden=true;msg.textContent='';$('account').hidden=false;$('sidefoot').append($('account'));status();
  db.channel('items').on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'event=eq.'+EVENT},p=>{if(p.new?.id&&merge(p.new))redraw()})
   .subscribe(s=>{if(s==='SUBSCRIBED')pullAll()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullAll()});

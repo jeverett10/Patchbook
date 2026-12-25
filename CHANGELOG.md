@@ -1,9 +1,15 @@
 # Changelog
 
-## [0.1.25] - 2026-12-24
+## [0.1.32] - 2026-12-24
 
 ### Added
 
+- Waves under Sheets now has a Standard Patch and a separate patch for each engineer, started blank or copied from any other, with room for plugins, MGO unit and notes.
+- Front Of House, Broadcast and Monitors each have a Local IO page showing inputs and outputs together.
+- Devices has a Monitor IO cage list and a 32-channel input and output page for each MGO half, filled in separately for each patch. The same channels also appear under Sheets → Waves.
+- The logo now shows in the app and on the sign-in screen.
+- Items on Check These can be marked as allowed, with an optional reason, and restored later.
+- Patchbook has its own icon in the browser tab and when you add it to a phone or computer home screen.
 - A view-only code on the sign-in screen lets people look at the patch without their own account or any way to change it.
 - You can pick a single IO cage on the Devices tab and see what is on each socket.
 - A Columns dropdown on the Sheets tab lets you turn columns on and off for each sheet.
@@ -11,6 +17,10 @@
 
 ### Changed
 
+- Devices is now a tree, that starts closed and opens one console at a time, and Waves moved under it.
+- Pages are now in a sidebar, with a bottom bar on phones, so the patch gets more of the screen.
+- The page you are on lists its sheets, devices, stage boxes or acts in the sidebar so you can jump straight to one.
+- Buttons, tabs and highlights are now teal.
 - The Consoles tab is now called Devices.
 - Signing out now signs out only the device you are using.
 

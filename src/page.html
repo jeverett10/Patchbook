@@ -1,12 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Patchbook</title>
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-square-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Patchbook">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
 <meta name="claude:search" content="A searchable audio console patch sheet. Type a source or port to see its path across consoles, browse each device and IO cage, and review flagged conflicts.">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#2457d6;--warn:#8a5300;--wbg:#fff3da}
-@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#7ea2ff;--warn:#ffcb70;--wbg:#33270f}}
+:root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#0c7580;--warn:#8a5300;--wbg:#fff3da}
+@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-main{max-width:1400px;margin:0 auto;padding:16px}h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 6px}
+h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 6px}
 select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}label{color:var(--mut);font-size:13px}
 button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
@@ -16,17 +23,51 @@ button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-col
 .hop>div:last-child{min-width:0}.chip{display:inline-block;margin:0 6px 4px 0;padding:1px 8px;border:1px solid var(--line);border-radius:6px}.chip b{font-weight:400;color:var(--mut);font-size:12px;margin-right:5px}
 .note{color:var(--mut);font-size:13px}.warn{background:var(--wbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);text-align:left;padding:6px 8px;vertical-align:top}th{color:var(--mut);font-size:12px}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}header h1{margin:0}header div{display:flex;flex-wrap:wrap;gap:6px}header button{font-size:13px;padding:5px 8px}header select{font-size:13px;padding:5px 8px}
-#tabs{gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}#tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mut)}#tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--acc)}
-#tabs button.last{margin-left:auto}
-</style></head><body><main>
-<header><h1>Patchbook</h1><div><select aria-label="Campus"><option>West Des Moines</option></select><select aria-label="Venue"><option>Worship Center</option></select><select aria-label="Event"><option>Christmas 2026</option></select></div></header>
-<div class="row" id="tabs"></div><div id="view"></div>
+#shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+#side{position:sticky;top:0;height:100vh;height:100dvh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px 8px;background:var(--card);border-right:1px solid var(--line)}
+#brand{display:flex;align-items:center;gap:8px;background:none;border:0;padding:2px 4px 6px}.mark{width:30px;height:30px;flex:none}
+.wm{height:20px;width:113px;margin-top:3px}.wm .p{fill:var(--ink)}.wm .b{fill:var(--acc)}
+#event{text-align:left;background:var(--bg);padding:7px 10px;font-size:13px}#event b{display:block}#event span{color:var(--mut);font-size:11px}
+#tabs{display:flex;flex-direction:column;gap:1px}#tabs button{text-align:left;background:none;border:0;padding:6px 10px;font-size:14px;flex:none}
+#tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+#tabs .subhead{padding:8px 10px 2px 22px;font-size:11px;font-weight:700;color:var(--mut)}
+#tabs button.sub.l2{padding-left:34px}#tabs button.sub.l3{padding-left:48px}#tabs button.group{font-weight:700}
+.mgos{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:start}.mgos .sheet{max-height:none}.mgos{margin-bottom:16px}.waves+h2,.sheet+h2{margin-top:20px}.mgos h3{margin:0 0 6px;font-size:14px}.mgos td:first-child{width:32px}
+.sheet table.mgo{width:100%}.mgo th{padding:4px 8px}.mgo td:first-child{width:48px;color:var(--mut);text-align:right}.mgo td:not(:first-child){width:48%}.mgo .wv{min-height:20px;outline:0}.mgo .wv:focus{box-shadow:0 0 0 2px var(--acc)}
+.waves th{padding:4px 8px;white-space:nowrap}.waves th.grp{text-align:center;border-left:1px solid var(--line)}.waves td{vertical-align:top}.waves .wv{min-width:86px;min-height:20px;outline:0}.waves .wv:focus{box-shadow:0 0 0 2px var(--acc)}
+.waves td:first-child{position:sticky;left:0;background:var(--card);z-index:1;font-weight:600}.waves td:nth-last-child(3) .wv,.waves td:nth-last-child(2) .wv{min-width:180px;white-space:normal}
+.waves select,.waves button{font-size:12px;padding:1px 5px}
+#tabs button.sub{padding:3px 10px 3px 22px;font-size:13px;color:var(--mut)}#tabs button.sub[aria-pressed=true]{color:var(--acc)}#tabs button.sub.l1{color:var(--ink)}#tabs button.sub.l1[aria-pressed=true]{color:var(--acc)}
+#sidefoot{margin-top:auto;padding:8px 4px 0}#sidefoot #account{flex-wrap:wrap;justify-content:space-between}#newpass{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+#content{min-width:0;padding:14px 16px;max-width:1400px;width:100%}
+#shade{display:none}.drawer #shade{display:block}
+#pagehead{display:flex;gap:10px;align-items:center;margin-bottom:10px;min-height:36px}#title{margin:0;font-size:19px}
+#allfind{margin-left:auto;width:220px;font-size:13px;padding:6px 10px}
+#topmark,#sheetpick,#bottom{display:none}#topmark{background:none;border:0;padding:0}#sheetpick{font-weight:700;min-width:0;max-width:100%}
+.start #tabs,.start #event,.start #allfind{display:none}
+@media(max-width:800px){
+#shell{display:block}#content{padding:10px 10px 76px}
+#side{position:fixed;left:0;z-index:20;width:250px;transform:translateX(-101%);transition:transform .18s;visibility:hidden}
+.drawer #side{transform:none;visibility:visible}.drawer #shade{position:fixed;inset:0;background:#0008;z-index:15}
+#topmark{display:block}.sheets #title{display:none}.sheets #sheetpick{display:block}#allfind{display:none}
+#bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#bottom button{background:none;border:0;border-radius:0;color:var(--mut);font-size:11px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+#bottom button[aria-pressed=true]{background:none;color:var(--acc)}#bottom svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.start #bottom{display:none}}
+</style></head><body><div id="shell" hidden>
+<aside id="side"><button id="brand" aria-label="Patchbook: all events"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#17191d"/><path d="M172 388V100H268C396 100 396 292 268 292" fill="none" stroke="#35d3dc" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><circle cx="172" cy="388" r="46" fill="#35d3dc"/><circle cx="172" cy="388" r="18" fill="#17191d"/><circle cx="268" cy="292" r="46" fill="#35d3dc"/><circle cx="268" cy="292" r="18" fill="#17191d"/></svg><svg class="wm" viewBox="607 179 1958 346" role="img" aria-label="patchbook"><path class="p" d="M607,524.6v-267.26h47.62v23.04h6.91q6.52-11.14,20.35-19.78t39.55-8.64q23.04,0,42.63,11.33,19.58,11.33,31.48,33.21,11.9,21.89,11.91,53v6.14q0,31.1-11.91,52.99-11.9,21.89-31.48,33.22-19.59,11.32-42.63,11.33-17.28,0-28.99-4.04-11.72-4.03-18.82-10.36-7.11-6.34-11.32-12.87h-6.92v98.69H607ZM706.84,410.94q22.65,0,37.44-14.4,14.78-14.4,14.78-42.05v-3.84q0-27.65-14.97-42.05-14.98-14.4-37.25-14.4-22.27,0-37.25,14.4-14.97,14.4-14.97,42.05v3.84q0,27.65,14.97,42.05Q684.57,410.94,706.84,410.94Z"/><path class="p" d="M905.36,453.18q-20.35,0-36.48-7.11t-25.53-20.73-9.41-33.22,9.41-32.83,26.11-19.97,38.21-6.72h52.22v-10.75q0-13.44-8.45-22.08-8.45-8.64-26.88-8.64-18.05,0-26.88,8.25-8.83,8.27-11.52,21.32l-44.54-14.98q4.61-14.59,14.78-26.69,10.17-12.09,27.27-19.58,17.08-7.49,41.66-7.49,37.63,0,59.52,18.82,21.89,18.81,21.89,54.52v71.04q0,11.52,10.75,11.52h15.36v39.94h-32.26q-14.21,0-23.42-6.91-9.22-6.91-9.21-18.43v-.39h-7.3q-1.54,4.61-6.91,12.1-5.39,7.49-16.9,13.25Q925.33,453.18,905.36,453.18ZM913.81,414.01q20.35,0,33.22-11.33,12.86-11.32,12.86-30.14v-3.84h-48.77q-13.44,0-21.12,5.76-7.68,5.76-7.68,16.12,0,10.37,8.07,16.9Q898.45,414.01,913.81,414.01Z"/><path class="p" d="M1121.55,447.8q-18.82,0-30.53-11.71t-11.71-31.3v-107.52h-47.61v-39.93h47.61v-59.14h48.39v59.14h52.22v39.93h-52.22v99.07q0,11.52,10.75,11.52h36.86v39.94H1121.55Z"/><path class="p" d="M1300.5,453.18q-27.65,0-50.12-11.52t-35.52-33.41-13.05-52.99v-5.38q0-31.1,13.05-52.99,13.05-21.89,35.52-33.41,22.47-11.52,50.12-11.52,27.26,0,46.84,9.6,19.59,9.6,31.68,26.3,12.1,16.71,15.94,37.83l-46.85,9.98q-1.54-11.52-6.91-20.73-5.38-9.22-15.17-14.6-9.79-5.37-24.38-5.37-14.6,0-26.31,6.33-11.71,6.34-18.43,18.82-6.72,12.48-6.72,30.53v3.84q0,18.05,6.72,30.53,6.72,12.48,18.43,18.81,11.71,6.34,26.31,6.34,21.89,0,33.21-11.33,11.33-11.32,14.4-29.76l46.85,11.14q-4.99,20.35-17.09,37.05-12.09,16.71-31.68,26.31Q1327.76,453.17,1300.5,453.18Z"/><path class="p" d="M1430.29,447.8V179h48.38v101.76h6.91q3.07-6.14,9.6-12.29t17.48-10.17,27.84-4.04q22.26,0,38.97,10.18,16.71,10.18,25.92,28.03,9.22,17.86,9.22,41.67v113.66h-48.39v-109.82q0-21.51-10.56-32.26-10.56-10.75-30.14-10.75-22.28,0-34.56,14.78-12.29,14.79-12.29,41.28v96.77H1430.29Z"/><path class="b" d="M1775.5,453.18q-25.73,0-39.55-8.84t-20.35-19.58h-6.91v23.04h-47.62V179h48.39v100.22h6.91q4.22-6.91,11.33-13.05,7.1-6.14,18.81-10.18,11.71-4.03,28.99-4.03,23.04,0,42.63,11.33,19.58,11.33,31.49,33.21,11.89,21.89,11.9,53v6.14q0,31.1-11.9,52.99-11.91,21.89-31.49,33.22Q1798.54,453.17,1775.5,453.18ZM1760.91,410.94q22.27,0,37.25-14.4,14.98-14.4,14.98-42.05v-3.84q0-27.65-14.79-42.05-14.79-14.4-37.44-14.4-22.27,0-37.25,14.4-14.97,14.4-14.97,42.05v3.84q0,27.65,14.97,42.05Q1738.64,410.94,1760.91,410.94Z"/><path class="b" d="M1990.92,453.18q-28.42,0-51.07-11.52t-35.71-33.41-13.06-52.61v-6.14q0-30.72,13.06-52.61,13.05-21.89,35.71-33.41,22.65-11.52,51.07-11.52,28.42,0,51.07,11.52,22.66,11.52,35.72,33.41,13.05,21.89,13.05,52.61v6.14q0,30.73-13.05,52.61-13.06,21.89-35.72,33.41Q2019.33,453.18,1990.92,453.18ZM1990.92,410.17q22.27,0,36.87-14.4,14.58-14.4,14.59-41.28v-3.84q0-26.88-14.4-41.28-14.4-14.4-37.06-14.4-22.27,0-36.86,14.4-14.6,14.4-14.59,41.28v3.84q0,26.88,14.59,41.28Q1968.65,410.17,1990.92,410.17Z"/><path class="b" d="M2220.17,453.18q-28.42,0-51.07-11.52t-35.72-33.41-13.05-52.61v-6.14q0-30.72,13.05-52.61,13.06-21.89,35.72-33.41,22.65-11.52,51.07-11.52,28.41,0,51.07,11.52,22.65,11.52,35.71,33.41,13.05,21.89,13.06,52.61v6.14q0,30.73-13.06,52.61-13.06,21.89-35.71,33.41Q2248.58,453.18,2220.17,453.18ZM2220.17,410.17q22.26,0,36.86-14.4,14.59-14.4,14.59-41.28v-3.84q0-26.88-14.4-41.28-14.39-14.4-37.05-14.4-22.28,0-36.87,14.4-14.59,14.4-14.59,41.28v3.84q0,26.88,14.59,41.28Q2197.89,410.17,2220.17,410.17Z"/><path class="b" d="M2358.79,447.8V179h48.39v148.61h6.91l62.98-70.27h62.97l-87.93,92.16,91,98.3h-62.2l-66.82-75.65h-6.91v75.65H2358.79Z"/></svg></button>
+<button id="event"><b>Christmas 2026 ▾</b><span>WDM · Worship Center</span></button>
+<nav id="tabs" aria-label="Pages"></nav><div id="sidefoot"></div></aside>
+<div id="shade"></div>
+<div id="content"><div id="pagehead"><button id="topmark" aria-label="Menu"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#17191d"/><path d="M172 388V100H268C396 100 396 292 268 292" fill="none" stroke="#35d3dc" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/><circle cx="172" cy="388" r="46" fill="#35d3dc"/><circle cx="172" cy="388" r="18" fill="#17191d"/><circle cx="268" cy="292" r="46" fill="#35d3dc"/><circle cx="268" cy="292" r="18" fill="#17191d"/></svg></button><h1 id="title"></h1><select id="sheetpick" aria-label="Sheet"></select><input id="allfind" type="search" placeholder="Search all patch" aria-label="Search all patch"></div>
+<div id="view"></div></div>
+<nav id="bottom" aria-label="Quick pages"></nav>
+</div>
 <style>
-.sheet{overflow:auto;max-height:75vh;background:var(--card);border:1px solid var(--line);border-radius:10px}.sheet table{border-collapse:separate;border-spacing:0;width:auto;min-width:100%;font-size:13px}
+.sheet{overflow:auto;max-height:calc(100vh - 170px);max-height:calc(100dvh - 170px);background:var(--card);border:1px solid var(--line);border-radius:10px}.sheet table{border-collapse:separate;border-spacing:0;width:auto;min-width:100%;font-size:13px}
 .sheet td{border:0 solid var(--line);border-width:0 1px 1px 0;white-space:nowrap;padding:3px 8px}.sheet td.n{color:var(--mut);font-size:11px;text-align:right;position:sticky;left:0;background:var(--card)}
-.sheet tr.hit td:not(.n){outline:2px solid var(--acc);outline-offset:-2px}.sheet tr.head td{position:sticky;top:0;z-index:1;font-weight:700}.sheet tr.head td:not([style*=background]){background:var(--card)}#subtabs button{font-size:13px;padding:5px 9px}
-#subtabs{gap:6px}#subtabs button{border-radius:99px}details.card{padding:8px 12px}summary{cursor:pointer}
+.sheet tr.hit td:not(.n){outline:2px solid var(--acc);outline-offset:-2px}.sheet tr.head td{position:sticky;top:0;z-index:1;font-weight:700}.sheet tr.head td:not([style*=background]){background:var(--card)}
+details.card{padding:8px 12px}summary{cursor:pointer}
 .sheet td[contenteditable]{cursor:text;min-width:48px}.sheet td[contenteditable]:focus{outline:2px solid var(--acc);outline-offset:-2px}
 #cols{position:relative}#cols summary{cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 12px;white-space:nowrap}
 #colmenu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:220px;max-height:55vh;overflow:auto;box-shadow:0 8px 24px #0004}
@@ -47,6 +88,18 @@ const full=c=>c==='FOH'?'Front Of House':c;
 const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 const get=(e,k)=>(e.f.find(x=>x[0]===k)||[])[1]||'';
 const ISSUES=JSON.parse($('issues').textContent).map(x=>{const m=x.m;return[x.t,x.d,m&&(m.name?e=>e.name===m.name:e=>e.con===m.con&&e.dir===m.dir&&get(e,m.field)===m.value)]});
+// checks that are on purpose can be allowed; shared with everyone, and never deleted so they can be toggled back
+const oks=window.PB?PB.start('ok'):[];
+const issueKey=x=>x[0]+'|'+x[1],allowed=x=>oks.find(o=>o.key===issueKey(x)&&o.on),openIssues=()=>ISSUES.filter(x=>!allowed(x));
+function setAllowed(x,on,note){const o=oks.find(o=>o.key===issueKey(x));if(o){o.on=on;o.note=note}else oks.push({key:issueKey(x),on,note});window.PB?.changed();render()}
+function checkView(v){const ro=window.PB?.viewOnly,open=openIssues(),done=ISSUES.filter(allowed);
+ if(!open.length)v.append(el('p',{className:'note'},'Nothing left to check.'));
+ v.append(...open.map(x=>{const why=el('input',{type:'text',placeholder:'Why is this OK? (optional)',ariaLabel:'Why this is OK'});why.style.cssText='flex:1;min-width:0';
+  const row=el('div',{className:'row'},why,el('button',{textContent:'Allow',onclick:()=>setAllowed(x,true,why.value.trim())}));row.style.margin='8px 0 0';
+  return el('div',{className:'card issue'},el('h2',{},x[0]),el('div',{},x[1]),!ro&&row)}));
+ if(done.length)v.append(el('details',{id:'allowed',className:'card',open:allowedOpen,ontoggle:e=>allowedOpen=e.target.open},el('summary',{},`Allowed (${done.length})`),
+  ...done.map(x=>{const note=allowed(x).note;const d=el('div',{},el('h2',{},x[0]),el('div',{},x[1]),note&&el('div',{className:'note'},'Allowed because: '+note),!ro&&el('button',{textContent:'Restore',onclick:()=>setAllowed(x,false,note)}));d.style.cssText='border-top:1px solid var(--line);margin-top:8px;padding-top:8px';return d})))}
+let allowedOpen=false;
 const generic=/^(direct out pre all|stem out)?$/i;
 const label=e=>generic.test(e.name)?(e.note||e.name):e.name;
 const norm=n=>n.toLowerCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
@@ -62,7 +115,7 @@ regroup();
 const hay=e=>[label(e),e.name,e.con,e.note,...e.f.map(x=>x.join(' '))].join(' ').toLowerCase();
 const chips=f=>f.filter(x=>x[1]&&x[1]!=='--').map(([k,v])=>el('span',{className:'chip'},el('b',{},k),v));
 const hop=(who,sub,f,note)=>el('div',{className:'hop'},el('div',{className:'who'},full(who),el('small',{},sub)),el('div',{},...chips(f),note&&el('div',{className:'note'},note)));
-const waves=w=>el('div',{className:'card'},el('h2',{},w.name||w.foh[0][1]),el('div',{className:'note'},'Waves chain · server/rack not recorded'),hop('Broadcast','',w.bc),hop('FOH','',w.foh));
+const waves=w=>el('div',{className:'card'},el('h2',{},w.name||w.foh[0][1]||'Unnamed chain'),el('div',{className:'note'},`Waves chain · ${w.unit||'MGO not recorded'}`),hop('Broadcast','',w.bc),hop('FOH','',w.foh));
 const S=SHEETDATA.filter(s=>s.name!=='StageBox Labels'),SHORT=['Front Of House Inputs','Broadcast Inputs','Front Of House Outputs','Broadcast Outputs','Monitor Inputs','Monitor Outputs','Amp Room AES3','Waves','NetIO Dante'];let si=0,sq='',show='all',editing=false;
 const key=()=>'cols:'+S[si].name;
 function getOrder(width,names){try{const o=JSON.parse(localStorage.getItem(key()));if(o&&o.length===width&&new Set(o).size===width&&o.every(c=>c>=0&&c<width))return o}catch{}
@@ -110,23 +163,100 @@ function results(){const out=$('res');out.replaceChildren();const t=q.toLowerCas
  if(!t){out.append(el('p',{className:'note'},'Try "host 1", "kick", "3-11", "galileo" or "talking head".'));return}
  const words=t.split(/\s+/),has=s=>words.every(w=>s.includes(w));
  const hits=Object.values(groups).filter(g=>g.some(e=>has(hay(e)))).map(g=>[g,g.some(e=>norm(label(e))===t)?0:g.some(e=>norm(label(e)).includes(t))?1:2]).sort((a,b)=>a[1]-b[1]);
- const wv=D.waves.filter(w=>has(('waves '+w.name+' '+[...w.bc,...w.foh].flat().join(' ')).toLowerCase()));
+ const wv=chains().filter(w=>has(('waves '+w.name+' '+[...w.bc,...w.foh].flat().join(' ')).toLowerCase()));
  out.append(el('p',{className:'note'},`${hits.length+wv.length} result(s)`+(hits.length>40?', showing the first 40':'')));
 
  hits.slice(0,40).forEach(([g])=>out.append(el('div',{className:'card'},el('h2',{},[...new Set(g.map(label))].join(' / ')),
-  ...ISSUES.filter(x=>x[2]&&g.some(x[2])).map(x=>el('div',{className:'warn'},x[0]+'. '+x[1])),
+  ...openIssues().filter(x=>x[2]&&g.some(x[2])).map(x=>el('div',{className:'warn'},x[0]+'. '+x[1])),
   ...g.map(e=>hop(e.con,(e.dir==='in'?'Input':'Output')+' · '+label(e),e.f,e.note)))));
- wv.forEach(w=>out.append(waves(w)))}
+ wv.forEach(w=>out.append(waves(w)));
+ const mg=mgoHits(words);if(mg.length)out.append(el('div',{className:'card'},el('h2',{},'Waves MGO channels'),...mg.slice(0,60).map(t=>el('div',{},t))))}
 // IO cages: every socket the sheets mention, grouped by the console it belongs to
 function socketOf(text){const t=text.trim();let m;
  if(m=t.match(/^AES\s*(.*)$/i))return{cage:'AES',socket:/^1-32$/.test(m[1])?'':m[1]};
  if(m=t.match(/^Analog\s*(.*)$/i))return{cage:'Analog',socket:m[1]};
  if(m=t.match(/^([A-C]\d?|\d)(?:\s*-\s*|\s+|$)(.*)$/))return{cage:m[1],socket:m[2]};
  return null}
+const CAGED=['FOH','Broadcast','Special event monitors'],MGOS=['1-1','1-2','2-1','2-2'];
+const devName=c=>c==='Special event monitors'?'Monitors':c==='Amp room AES3'?'Amp Room AES3':c==='waves'?'Waves':full(c);
+const cagesTitle=c=>`${c==='Special event monitors'?'Monitor':devName(c)} IO Cages`;
+const openCages=new Set();let openDevice=''; // one console (or Waves) open in the sidebar at a time
+// the sheets only say local IO is on the desk: these are taken to be the desk's own ports, not cages
+const LOCAL=/^(A|B|AES|Analog)$/;
+function ioList(){const all=cageList();return[...CAGED.map(con=>({id:'local:'+con,con,local:true,
+  rows:all.filter(c=>c.con===con&&LOCAL.test(c.cage)).flatMap(c=>c.rows.map(x=>({...x,socket:/^(AES|Analog)$/.test(c.cage)?`${c.cage} ${x.socket}`.trim():`${c.cage}-${x.socket}`})))})),
+ ...all.filter(c=>!LOCAL.test(c.cage))]}
+// ---- Waves: a standard patch, plus a separate patch for each engineer -------------------
+// every entry is its own saved row, keyed so that nothing ever has to be deleted
+const waveItems=window.PB?PB.start('wave'):[];
+const WCOLS=[['name','Chain',''],['unit','MGO',''],['bc0','Channel','Broadcast'],['bc1','Insert send','Broadcast'],['bc2','Insert return','Broadcast'],['bc3','Direct out','Broadcast'],
+ ['foh0','Channel','FoH'],['foh1','Input','FoH'],['foh2','Insert send','FoH'],['foh3','Insert return','FoH'],['foh4','Direct out','FoH'],['plugins','Plugins',''],['notes','Notes','']];
+let patchId='std',wavesOpen=false,startFrom='';
+const wget=key=>waveItems.find(x=>x.key===key);
+function wput(key,data){const o=wget(key);if(o)Object.assign(o,data);else waveItems.push({key,...data});window.PB?.changed()}
+const engineers=()=>waveItems.filter(x=>x.key.startsWith('eng|')&&x.on).map(x=>({id:x.key.slice(4),name:x.name}));
+const added=owner=>waveItems.filter(x=>x.key.startsWith('row|')&&x.on&&x.owner===owner).sort((a,b)=>(a.n||0)-(b.n||0)).map(x=>({id:x.key.slice(4),own:owner,base:{}}));
+const fromSheet=()=>D.waves.map(w=>({id:'r'+w.row,own:'sheet',base:Object.fromEntries([['name',w.name],...w.bc.map((x,i)=>['bc'+i,x[1]]),...w.foh.map((x,i)=>['foh'+i,x[1]])])}));
+const stored=(patch,row,col)=>{const o=wget(`cell|${patch}|${row.id}|${col}`);return o?.on?o.v:null};
+const value=(patch,row,col)=>stored(patch,row,col)??row.base[col]??'';
+const stdRows=()=>[...fromSheet(),...added('std')];
+const rowsFor=patch=>patch==='std'?stdRows():added(patch);
+// the standard patch in the shape the chain cards and search use
+const chains=()=>stdRows().map(r=>({name:value('std',r,'name'),unit:value('std',r,'unit'),
+ bc:['Channel','Insert send','Insert return','Direct out'].map((l,i)=>[l,value('std',r,'bc'+i)]),
+ foh:['Channel','Input','Insert send','Insert return','Direct out'].map((l,i)=>[l,value('std',r,'foh'+i)])})).filter(w=>w.name||w.foh.some(x=>x[1])||w.bc.some(x=>x[1]));
+const patchName=id=>id==='std'?'Standard Patch':`${engineers().find(e=>e.id===id)?.name||''} Patch`;
+function addRow(owner,n){const id=crypto.randomUUID();wput('row|'+id,{owner,on:true,n});return{id,base:{}}}
+// a new patch is its own copy: nothing links it back to where it came from
+// each MGO is 64 x 64, used as two halves: x-1 is channels 1-32 and x-2 is 33-64
+const mgoFirst=m=>m.endsWith('-2')?33:1;
+function mgoView(v,m){const list=engineers();if(patchId!=='std'&&!list.some(e=>e.id===patchId))patchId='std';
+ const first=mgoFirst(m),pick=el('select',{id:'mgopatch',ariaLabel:'Whose Waves patch',onchange:e=>{patchId=e.target.value;render()}},...['std',...list.map(e=>e.id)].map(id=>el('option',{value:id,textContent:patchName(id),selected:id===patchId})));
+ v.append(el('h2',{},`MGO ${m} · channels ${first}–${first+31}`),el('div',{className:'row'},pick),
+  mgoTable(m))}
+function mgoTable(m){const first=mgoFirst(m);return el('div',{className:'sheet'},el('table',{className:'mgo'},el('tr',{},el('th',{},'Ch'),el('th',{},'Input'),el('th',{},'Output')),
+ ...Array.from({length:32},(_,i)=>{const n=first+i,row={id:`mgo:${m}:${n}`,base:{}};return el('tr',{},el('td',{},String(n)),waveCell(row,'in',`MGO ${m} channel ${n} input`),waveCell(row,'out',`MGO ${m} channel ${n} output`))})))}
+// MGO channel names that match a search, from every patch
+function mgoHits(words){const ids=['std',...engineers().map(e=>e.id)];
+ return waveItems.flatMap(o=>{const m=o.on&&o.v&&o.key.match(/^cell\|([^|]+)\|mgo:(\d-\d):(\d+)\|(in|out)$/);
+  return m&&ids.includes(m[1])&&words.every(w=>`mgo ${m[2]} ${o.v}`.toLowerCase().includes(w))?[`MGO ${m[2]} · ${m[4]==='in'?'input':'output'} ${m[3]} · ${o.v} (${patchName(m[1])})`]:[]})}
+function addEngineer(name,from){name=name.trim();if(!name)return;const id=crypto.randomUUID(),now=Date.now();wput('eng|'+id,{name,on:true});
+ if(from)rowsFor(from).forEach((r,i)=>{const row=addRow(id,now+i);for(const[col]of WCOLS){const v=value(from,r,col);if(v)wput(`cell|${id}|${row.id}|${col}`,{v,on:true})}});
+ else for(let i=0;i<8;i++)addRow(id,now+i);
+ if(from)for(const o of waveItems.filter(x=>x.on&&x.key.startsWith(`cell|${from}|mgo:`)))wput(o.key.replace(`cell|${from}|`,`cell|${id}|`),{v:o.v,on:true});
+ patchId=id;startFrom='';render()}
+function waveCell(row,col,label){const td=el('td'),ro=window.PB?.viewOnly,v=value(patchId,row,col);
+ const save=t=>wput(`cell|${patchId}|${row.id}|${col}`,{v:t,on:t!==(row.base[col]??'')});
+ if(col==='unit'){td.append(el('select',{ariaLabel:label,disabled:!!ro,onchange:e=>save(e.target.value)},...['',...MGOS.map(m=>'MGO '+m)].map(x=>el('option',{value:x,textContent:x||'—',selected:x===v}))));return td}
+ const box=el('div',{className:'wv',textContent:v,ariaLabel:label});let last=v;
+ if(!ro){box.setAttribute('contenteditable','plaintext-only');box.spellcheck=false;
+  box.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const next=td.parentElement.nextElementSibling?.children[td.cellIndex]?.querySelector('[contenteditable]');box.blur();next?.focus()}if(e.key==='Escape'){box.textContent=last;box.blur()}};
+  box.onblur=()=>{const t=box.textContent.replace(/\n/g,' ').trim();if(t!==last){last=t;save(t)}}}
+ td.append(box);return td}
+function wavePatchView(v){const ro=window.PB?.viewOnly,list=engineers();if(patchId!=='std'&&!list.some(e=>e.id===patchId))patchId='std';
+ const eng=patchId!=='std',ids=['std',...list.map(e=>e.id)];
+ const pick=el('select',{id:'patchpick',ariaLabel:'Whose Waves patch',onchange:e=>{patchId=e.target.value;render()}},...ids.map(id=>el('option',{value:id,textContent:patchName(id),selected:id===patchId})));
+ const name=el('input',{id:'engname',placeholder:'New engineer’s name',ariaLabel:'New engineer’s name'});
+ const from=el('select',{id:'startfrom',ariaLabel:'Start the new patch from',onchange:e=>startFrom=e.target.value},
+  el('option',{value:'',textContent:'Start blank'}),...ids.map(id=>el('option',{value:id,textContent:'Copy '+patchName(id),selected:id===startFrom})));
+ name.onkeydown=e=>{if(e.key==='Enter')addEngineer(name.value,from.value)};
+ const sure=(label,again,run)=>el('button',{textContent:label,onclick:e=>{if(e.target.dataset.sure)run();else{e.target.dataset.sure=1;e.target.textContent=again}}});
+ v.append(el('div',{className:'row'},pick,
+  !ro&&el('button',{id:'addchain',textContent:'+ Add chain',onclick:()=>{addRow(patchId,Date.now());render()}}),
+  !ro&&eng&&sure('Remove engineer','Click again to remove',()=>{wget('eng|'+patchId).on=false;patchId='std';window.PB?.changed();render()})),
+  !ro&&el('div',{className:'row'},name,from,el('button',{id:'addeng',textContent:'+ Add engineer',onclick:()=>addEngineer(name.value,from.value)})));
+ const rows=rowsFor(patchId),span=g=>WCOLS.filter(c=>c[2]===g).length;
+ v.append(el('div',{className:'sheet'},el('table',{className:'waves'},
+  el('tr',{},el('th',{colSpan:2}),el('th',{colSpan:span('Broadcast'),className:'grp'},'Broadcast'),el('th',{colSpan:span('FoH'),className:'grp'},'FoH'),el('th',{colSpan:3})),
+  el('tr',{},...WCOLS.map(c=>el('th',{},c[1])),el('th')),
+  ...rows.map(r=>el('tr',{},...WCOLS.map(([c,l,g])=>waveCell(r,c,`${g} ${l}`.trim())),
+   el('td',{},!ro&&r.own!=='sheet'&&sure('Remove','Sure?',()=>{wget('row|'+r.id).on=false;window.PB?.changed();render()})))))));
+ if(!rows.length)v.append(el('p',{className:'note'},'No chains yet. Use + Add chain.'));
+ v.append(el('h2',{},'MGO channels'),el('div',{className:'mgos'},...MGOS.map(m=>el('div',{},el('h3',{},`MGO ${m} · ${mgoFirst(m)}–${mgoFirst(m)+31}`),mgoTable(m)))))}
 function cageList(){const all=new Map();
  const put=(con,at,dir,e,extra)=>{const id=`cage:${con}:${at.cage}`;if(!all.has(id))all.set(id,{id,con,cage:at.cage,rows:[]});all.get(id).rows.push({socket:at.socket,dir,e,extra})};
- for(const e of D.entries){if(e.con!=='FOH'&&e.con!=='Broadcast')continue;
-  const main=socketOf(get(e,'Cage-socket')||get(e,'Cage-port'));if(main)put(e.con,main,e.dir,e,false);
+ for(const e of D.entries){if(!CAGED.includes(e.con))continue;
+  const main=socketOf(e.con==='Special event monitors'?get(e,'Input'):get(e,'Cage-socket')||get(e,'Cage-port'));if(main)put(e.con,main,e.dir,e,false);
   // second patch points, written like 2-29/4-17/5-1
   for(const part of get(e,'Other patch points').split('/')){const at=/^\s*([A-C]\d?|\d)-\d+\s*$/.test(part)&&socketOf(part);if(at)put(e.con,at,e.dir,e,true)}}
  // one line per signal on a socket: drop repeats, and empty sockets that a second patch is using
@@ -143,28 +273,67 @@ function cageTable(c){const box=$('tbl'),out=[];
   const list=c.rows.filter(x=>x.dir===dir&&(empty||x.e.name||x.e.note)).sort((a,b)=>a.socket.localeCompare(b.socket,undefined,{numeric:true}));if(!list.length)continue;
   const cols=[...new Set(list.flatMap(x=>x.e.f.map(f=>f[0])))].filter(k=>k!=='Cage-socket'&&k!=='Cage-port');
   out.push(el('h2',{},title),el('table',{},el('tr',{},...['Socket','Signal',...cols,'Notes'].map(t=>el('th',{},t))),...list.map(x=>el('tr',{},el('td',{},x.socket||'—'),el('td',{},(label(x.e)||'—')+(x.extra?' (second patch)':'')),...cols.map(k=>el('td',{},get(x.e,k))),el('td',{},x.e.note)))))}
- box.replaceChildren(...out.length?out:[el('p',{className:'note'},'Nothing is named here. Tick Show unused ports to see every socket.')])}
+ box.replaceChildren(...out.length?out:[el('p',{className:'note'},c.local&&!c.rows.length?`No local IO recorded for ${devName(c.con)} yet.`:'Nothing is named here. Tick Show unused ports to see every socket.')])}
 function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
  const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
  box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
-function render(){window.refreshCells?.();$('tabs').replaceChildren(...['Home','Sheets','Devices','Waves','Stage Box Labels','Special Music','Search','Check These','To Do'].map(n=>el('button',{textContent:n==='Check These'?`${n} (${ISSUES.length})`:n,ariaPressed:String(n===tab),className:n==='To Do'?'last':'',onclick:()=>{tab=n;render()}})));
- const v=$('view');v.replaceChildren();document.body.classList.toggle('start',tab==='Start');
+const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','To Do'];
+const ICONS={Home:'M3 11l9-7 9 7M5 10v10h14V10',Sheets:'M4 4h16v16H4zM4 10h16M10 4v16',Devices:'M3 5h18v11H3zM8 20h8M12 16v4',Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',More:'M5 12h.01M12 12h.01M19 12h.01'};
+const drawer=on=>document.body.classList.toggle('drawer',on);
+const nav=(n,i)=>{tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
+const pageName=n=>n==='Check These'?`${n} (${openIssues().length})`:n;
+function bottomButton(n){const b=el('button',{ariaPressed:String(n===tab),onclick:()=>n==='More'?drawer(true):nav(n)});
+ b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${ICONS[n]}"/></svg>${n}`;return b}
+// jump to the nth card of a long page
+const jump=(selector,i)=>{drawer(false);const c=document.querySelectorAll(selector)[i];if(c){c.scrollIntoView({block:'start'});if(innerWidth<=800)scrollBy(0,-8)}};
+const subButton=(textContent,on,onclick)=>el('button',{className:'sub',textContent,ariaPressed:String(!!on),onclick});
+function subItems(n){
+ if(n==='Sheets')return S.flatMap((x,i)=>{if(x.name!=='Waves Routing')return[subButton(SHORT[i]||x.name,i===si,()=>nav(n,i))];
+  const parent=subButton(`${wavesOpen?'▾':'▸'} Waves`,i===si,()=>{wavesOpen=!(wavesOpen&&i===si);si=i;render()});parent.ariaExpanded=String(wavesOpen);
+  return[parent,...wavesOpen?['std',...engineers().map(e=>e.id)].map(id=>{const b=subButton(patchName(id),i===si&&patchId===id,()=>{patchId=id;nav(n,i)});b.classList.add('l2');return b}):[]]});
+ if(n==='Devices'){const cages=ioList(),show=id=>{if(D.entries.some(x=>x.con===id)&&!D.entries.some(x=>x.con===id&&x.dir===dir))dir=dir==='in'?'out':'in'};
+  const item=(id,level,text=devName(id))=>{const b=subButton(text,con===id,()=>{con=id;show(id);nav(n)});b.classList.add('l'+level);return b};
+  // a console with things inside it: clicking opens it, clicking it again closes it, and the drawer stays put
+  const parent=id=>{const open=openDevice===id,b=subButton(`${open?'▾':'▸'} ${devName(id)}`,con===id,()=>{openDevice=open&&con===id?'':id;con=id;show(id);render()});b.classList.add('l1');b.ariaExpanded=String(openDevice===id);return b};
+  const device=id=>{if(openDevice!==id)return[parent(id)];const own=cages.filter(c=>c.con===id&&!c.local),open=openCages.has(id);
+   const toggle=el('button',{className:'sub l2 group',textContent:`${open?'▾':'▸'} ${cagesTitle(id)}`,ariaExpanded:String(open),onclick:()=>{open?openCages.delete(id):openCages.add(id);chrome()}});
+   return[parent(id),item('local:'+id,2,'Local IO'),...own.length?[toggle]:[],...open?own.map(c=>item(c.id,3,cageName(c))):[]]};
+  return[...CAGED.flatMap(device),item('NetIO Dante',1),item('Amp room AES3',1),parent('waves'),...openDevice==='waves'?MGOS.map(m=>item('mgo:'+m,2,'MGO '+m)):[]]}
+ if(n==='Stage Box Labels')return boxes.map((b,i)=>subButton(b.name,false,()=>jump('.boxes>.card',i)));
+ if(n==='Special Music')return acts.map(a=>subButton(a.name||'New act',false,()=>{day='';opened.add(a);render();jump('.acts>details',acts.indexOf(a))}));
+ return[]}
+function chrome(){$('shell').hidden=false;document.body.classList.toggle('start',tab==='Start');document.body.classList.toggle('sheets',tab==='Sheets');
+ const sheetName=i=>SHORT[i]||S[i].name;
+ // only the page you are on lists what's inside it
+ $('tabs').replaceChildren(...PAGES.flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
+ $('title').textContent=tab==='Start'?'All events':tab==='Sheets'?sheetName(si):tab;
+ $('sheetpick').replaceChildren(...S.map((x,i)=>el('option',{value:i,textContent:sheetName(i),selected:i===si})));
+ $('allfind').hidden=tab==='Home'||tab==='Search';
+ $('bottom').replaceChildren(...['Home','Sheets','Devices','Search','More'].map(bottomButton))}
+$('sheetpick').onchange=e=>nav('Sheets',+e.target.value);
+$('shade').onclick=()=>drawer(false);$('topmark').onclick=()=>drawer(true);
+$('allfind').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){q=e.target.value;e.target.value='';nav('Search')}};
+function render(){window.refreshCells?.();if(tab==='Waves'){tab='Devices';con='waves'}chrome();
+ const v=$('view');v.replaceChildren();
  if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
  else if(tab==='Special Music')musicView(v);
  else if(tab==='Stage Box Labels')labelsView(v);
  else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
- else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'subtabs'},...S.map((s,i)=>el('button',{textContent:SHORT[i]||s.name,ariaPressed:String(i===si),onclick:()=>{si=i;render()}}))),el('div',{className:'row'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),!window.PB?.viewOnly&&el('button',{textContent:editing?'✓ Done editing':'Edit cells',ariaPressed:String(editing),onclick:()=>{editing=!editing;render()}}),el('details',{id:'cols',open:colsOpen,ontoggle:e=>colsOpen=e.target.open},el('summary',{id:'colsum'},'Columns'),el('div',{id:'colmenu'})),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];delete hiddenCols[si];try{localStorage.removeItem(key());localStorage.removeItem(hiddenKey())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
- else if(tab==='Devices'){const cages=cageList();let cage=cages.find(c=>c.id===con);if(!cage&&!D.entries.some(x=>x.con===con))con='FOH';
-  const option=(value,textContent)=>el('option',{value,textContent,selected:value===con});
-  const s=el('select',{ariaLabel:'Console, device or IO cage',onchange:e=>{con=e.target.value;if(!con.startsWith('cage:')&&!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},
-   el('optgroup',{label:'Consoles and devices'},...[...new Set(D.entries.map(e=>e.con))].map(c=>option(c,full(c)))),
-   ...['FOH','Broadcast'].map(k=>el('optgroup',{label:`${full(k)} IO cages`},...cages.filter(c=>c.con===k).map(c=>option(c.id,`${k} ${cageName(c)}`)))));
+ else if(tab==='Sheets'&&S[si].name==='Waves Routing')wavePatchView(v);
+ else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'tools'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),!window.PB?.viewOnly&&el('button',{textContent:editing?'✓ Done editing':'Edit cells',ariaPressed:String(editing),onclick:()=>{editing=!editing;render()}}),el('details',{id:'cols',open:colsOpen,ontoggle:e=>colsOpen=e.target.open},el('summary',{id:'colsum'},'Columns'),el('div',{id:'colmenu'})),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];delete hiddenCols[si];try{localStorage.removeItem(key());localStorage.removeItem(hiddenKey())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
+ else if(tab==='Devices'){const cages=ioList(),other=con==='waves'||con.startsWith('mgo:');let cage=cages.find(c=>c.id===con);if(!cage&&!other&&!D.entries.some(x=>x.con===con))con='FOH';
+  const option=(value,textContent=devName(value))=>el('option',{value,textContent,selected:value===con});
+  const s=el('select',{ariaLabel:'Console, device or IO cage',onchange:e=>{con=e.target.value;if(D.entries.some(x=>x.con===con)&&!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},
+   el('optgroup',{label:'Devices'},...[...CAGED,'NetIO Dante','Amp room AES3','waves'].map(c=>option(c)),...MGOS.map(m=>option('mgo:'+m,'MGO '+m))),
+   ...CAGED.map(k=>el('optgroup',{label:cagesTitle(k)},...cages.filter(c=>c.con===k).map(c=>option(c.id,`${devName(k)} ${c.local?'Local IO':cageName(c)}`)))));
+  if(other){v.append(el('div',{className:'row'},s));
+   if(con==='waves')v.append(...chains().map(waves));
+   else{mgoView(v,con.slice(4));v.append(...chains().filter(w=>w.unit==='MGO '+con.slice(4)).map(waves))}return}
   const unused=el('label',{},el('input',{type:'checkbox',checked:empty,onchange:e=>{empty=e.target.checked;cage?cageTable(cage):table()}}),' Show unused ports');
   v.append(el('div',{className:'row'},s,...cage?[]:['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),unused),el('div',{id:'tbl',className:'card scroll'}));cage?cageTable(cage):table()}
- else if(tab==='Waves')v.append(...D.waves.map(waves));
  else if(tab==='To Do')v.append(el('div',{className:'card'},el('h2',{},'To Do'),...['✓done','Tell normal weekend broadcast apart from special event broadcast','Update the Waves patch info','Special event Special Music tab with assignments for each special music act'].map(t=>el('div',{},t==='✓done'?'☑ Change the Stage Box Labels tab':t.startsWith('Special event Special Music')?'☑ '+t:'☐ '+t))));
- else v.append(...ISSUES.map(x=>el('div',{className:'card'},el('h2',{},x[0]),el('div',{},x[1]))))}
+ else checkView(v)}
 </script>
 <script type="application/json" id="labels">__LABELS__</script>
 __LABELJS__

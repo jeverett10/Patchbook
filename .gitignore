@@ -8,3 +8,5 @@ music.py
 *.xlsx
 *.numbers
 *seed*.json
+
+.Store
