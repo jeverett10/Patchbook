@@ -92,3 +92,4 @@ insert into public.members (email, is_admin) values ('you@example.com', true);
 
 -- the shared view-only login (also add this user under Authentication; its password is the view-only code)
 insert into public.members (email, view_only) values ('viewer@patchbook.local', true);
+-- Then run upgrade.sql as well (usernames, change history, show files).

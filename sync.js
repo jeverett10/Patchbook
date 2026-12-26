@@ -77,15 +77,28 @@ async function pullAll(){const{data,error}=await db.from('items').select('*').eq
 // ---- loading ---------------------------------------------------------------
 let rows=[];
 window.PB={changed,start(kind){return rows.filter(r=>r.kind===kind&&!r.deleted).map(r=>track(r).obj)}};
+const must=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+window.PB.history=async()=>{const history=must(await db.from('history').select('*').eq('event',EVENT).order('n',{ascending:false}).limit(500));
+ const items=must(await db.from('items').select('*').eq('event',EVENT).order('pos'));
+ return{history,items,names:must(await db.rpc('member_names'))}};
+// show files live in private storage; the files table says what each one is
+const bucket=()=>db.storage.from('showfiles');
+window.PB.files={
+ async list(){return must(await db.from('files').select('*').eq('event',EVENT).order('uploaded_at',{ascending:false}))},
+ async upload(file,note){const path=`${EVENT}/${Date.now()}-${file.name.replace(/[^A-Za-z0-9._-]+/g,'_')}`;
+  must(await bucket().upload(path,file));
+  must(await db.from('files').insert({path,event:EVENT,name:file.name,note,size:file.size}))},
+ async download(f){location.assign(must(await bucket().createSignedUrl(f.path,60,{download:f.name})).signedUrl)},
+ async remove(f){must(await bucket().remove([f.path]));must(await db.from('files').delete().match({path:f.path}))}};
 function show(html){gate.hidden=false;for(const id of['signin','importer','signout'])$(id).hidden=id!==html;$('viewform').hidden=html!=='signin'}
 async function load(){
  const{data:{session}}=await db.auth.getSession();
  if(!session){show('signin');return}
  msg.textContent='Loading…';
- const me=await db.from('members').select('is_admin,view_only');
+ const me=await db.from('members').select('*');
  if(me.error){msg.textContent='Could not reach the database: '+me.error.message;return}
  if(!me.data.length){msg.textContent=session.user.email+' is not on the member list. Ask your admin to add it.';show('signout');return}
- window.PB.viewOnly=!!me.data[0].view_only;$('newpass').hidden=window.PB.viewOnly;
+ window.PB.viewOnly=!!me.data[0].view_only;window.PB.isAdmin=!!me.data[0].is_admin;$('newpass').hidden=$('newname').hidden=window.PB.viewOnly;$('uname').value=me.data[0].username||'';
  const patch=await db.from('patch').select('key,value').eq('event',EVENT);
  const got=await db.from('items').select('*').eq('event',EVENT).order('pos');
  if(patch.error||got.error){msg.textContent='Could not load: '+(patch.error||got.error).message;show('signout');return}
@@ -114,7 +127,12 @@ async function importSeed(file){
   await load()}catch(e){msg.textContent='Import failed: '+e.message}}
 
 $('signin').onsubmit=async e=>{e.preventDefault();msg.textContent='Signing in…';
- const{error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+ let email=$('email').value.trim();const password=$('password').value;
+ // no @ means a username: the database gives back its email only if the password is right
+ if(!email.includes('@')){const r=await db.rpc('login_email',{p_name:email,p_password:password});
+  if(r.error||!r.data){msg.textContent=r.error?r.error.message:'That username and password did not work. You can also sign in with your email.';return}
+  email=r.data}
+ const{error}=await db.auth.signInWithPassword({email,password});
  if(error)msg.textContent=error.message;else{$('password').value='';load()}};
 $('viewform').onsubmit=async e=>{e.preventDefault();msg.textContent='Opening…';
  const{error}=await db.auth.signInWithPassword({email:VIEWER,password:$('viewcode').value.trim()});
@@ -122,6 +140,8 @@ $('viewform').onsubmit=async e=>{e.preventDefault();msg.textContent='Opening…'
 $('seed').onchange=e=>e.target.files[0]&&importSeed(e.target.files[0]);
 const out=async()=>{await db.auth.signOut({scope:'local'});location.reload()};
 $('signout').onclick=out;$('out').onclick=out;
+$('newname').onsubmit=async e=>{e.preventDefault();const{error}=await db.rpc('set_username',{p_name:$('uname').value});
+ state.textContent=!error?'Username saved':error.code==='23505'?'That username is taken':error.message;if(!error)e.target.closest('details').open=false};
 $('newpass').onsubmit=async e=>{e.preventDefault();const{error}=await db.auth.updateUser({password:$('pw2').value});
  state.textContent=error?error.message:'Password changed';if(!error){$('pw2').value='';e.target.closest('details').open=false}};
 load();

@@ -1,12 +1,27 @@
 # Changelog
 
-## [0.1.32] - 2026-12-24
+## [0.1.35] - 2026-12-26
 
 ### Added
 
-- Waves under Sheets now has a Standard Patch and a separate patch for each engineer, started blank or copied from any other, with room for plugins, MGO unit and notes.
+- You can sign in with a username as well as your email. Set it under Account.
+- A History page lists changes to the patch, with who made each one and when.
+- A Show Files page stores console show file backups that engineers can download.
+- Waves patches have a plugin picker, with common Waves plugins and ones you have already used.
+- You can make a campus or venue your default on each device.
+
+### Changed
+
+- The To Do list shows which items are finished.
+
+## [0.1.34] - 2026-12-24
+
+### Added
+
+- The To Do list has six new items: username sign-in, a change history, SSL file import and export, a Waves plugin picker, show file backups and a default campus and venue.
+- Waves under Sheets now has a Standard Patch and a separate patch for each engineer, started blank or copied from any other. For each source you pick its console, send and return slots (mono or stereo, open slots only), plugins and notes.
 - Front Of House, Broadcast and Monitors each have a Local IO page showing inputs and outputs together.
-- Devices has a Monitor IO cage list and a 32-channel input and output page for each MGO half, filled in separately for each patch. The same channels also appear under Sheets → Waves.
+- Devices has a Monitor IO cage list and a page for each MGO half. These and Sheets → Waves show which of the 32 channels each patch uses, filled in from the patch. You can also type a source name straight into a channel to patch it.
 - The logo now shows in the app and on the sign-in screen.
 - Items on Check These can be marked as allowed, with an optional reason, and restored later.
 - Patchbook has its own icon in the browser tab and when you add it to a phone or computer home screen.
