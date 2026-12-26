@@ -1,9 +1,11 @@
 # Changelog
 
-## [0.1.35] - 2026-12-26
+## [0.1.36] - 2026-12-26
 
 ### Added
 
+- Admins can add a new patch from the start page, by copying an existing one or importing a spreadsheet, and can remove old ones.
+- Export spreadsheet on the Home page downloads the open patch, including each engineer's Waves patch.
 - You can sign in with a username as well as your email. Set it under Account.
 - A History page lists changes to the patch, with who made each one and when.
 - A Show Files page stores console show file backups that engineers can download.

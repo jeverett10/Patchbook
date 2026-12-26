@@ -117,7 +117,10 @@ regroup();
 const hay=e=>[label(e),e.name,e.con,e.note,...e.f.map(x=>x.join(' '))].join(' ').toLowerCase();
 const chips=f=>f.filter(x=>x[1]&&x[1]!=='--').map(([k,v])=>el('span',{className:'chip'},el('b',{},k),v));
 const hop=(who,sub,f,note)=>el('div',{className:'hop'},el('div',{className:'who'},full(who),el('small',{},sub)),el('div',{},...chips(f),note&&el('div',{className:'note'},note)));
-const S=SHEETDATA.filter(s=>s.name!=='StageBox Labels'),SHORT=['Front Of House Inputs','Broadcast Inputs','Front Of House Outputs','Broadcast Outputs','Monitor Inputs','Monitor Outputs','Amp Room AES3','Waves','NetIO Dante'];let si=0,sq='',show='all',editing=false;
+const S=SHEETDATA.filter(s=>s.name!=='StageBox Labels'&&s.rows.length);
+// every patch gets a Waves page, whether or not its spreadsheet had a Waves tab
+if(!S.some(s=>s.name==='Waves Routing'))S.push({name:'Waves Routing',notes:[],rows:[]});
+const SHORT={'SSL Input Patch':'Front Of House Inputs','SSL Broadcast Input Patch':'Broadcast Inputs','FOH SSL Output Patch':'Front Of House Outputs','Master Control SSL Output Patch':'Broadcast Outputs','Special Event Mon Inputs':'Monitor Inputs','Special Event Mon Output Patch':'Monitor Outputs','Amp Room AES3 Patch':'Amp Room AES3','Waves Routing':'Waves','NetIO Dante Input Patch':'NetIO Dante'};let si=0,sq='',show='all',editing=false;
 const key=()=>'cols:'+S[si].name;
 function getOrder(width,names){try{const o=JSON.parse(localStorage.getItem(key()));if(o&&o.length===width&&new Set(o).size===width&&o.every(c=>c>=0&&c<width))return o}catch{}
  const all=[...Array(width).keys()];return names.length===1?[names[0],...all.filter(c=>c!==names[0])]:all}
@@ -403,7 +406,7 @@ function bottomButton(n){const b=el('button',{ariaPressed:String(n===tab),onclic
 const jump=(selector,i)=>{drawer(false);const c=document.querySelectorAll(selector)[i];if(c){c.scrollIntoView({block:'start'});if(innerWidth<=800)scrollBy(0,-8)}};
 const subButton=(textContent,on,onclick)=>el('button',{className:'sub',textContent,ariaPressed:String(!!on),onclick});
 function subItems(n){
- if(n==='Sheets')return S.flatMap((x,i)=>{if(x.name!=='Waves Routing')return[subButton(SHORT[i]||x.name,i===si,()=>nav(n,i))];
+ if(n==='Sheets')return S.flatMap((x,i)=>{if(x.name!=='Waves Routing')return[subButton(SHORT[x.name]||x.name,i===si,()=>nav(n,i))];
   const parent=subButton(`${wavesOpen?'▾':'▸'} Waves`,i===si,()=>{wavesOpen=!(wavesOpen&&i===si);si=i;render()});parent.ariaExpanded=String(wavesOpen);
   return[parent,...wavesOpen?['std',...engineers().map(e=>e.id)].map(id=>{const b=subButton(patchName(id),i===si&&patchId===id,()=>{patchId=id;nav(n,i)});b.classList.add('l2');return b}):[]]});
  if(n==='Devices'){const cages=ioList(),show=id=>{if(D.entries.some(x=>x.con===id)&&!D.entries.some(x=>x.con===id&&x.dir===dir))dir=dir==='in'?'out':'in'};
@@ -418,7 +421,7 @@ function subItems(n){
  if(n==='Special Music')return acts.map(a=>subButton(a.name||'New act',false,()=>{day='';opened.add(a);render();jump('.acts>details',acts.indexOf(a))}));
  return[]}
 function chrome(){$('shell').hidden=false;document.body.classList.toggle('start',tab==='Start');document.body.classList.toggle('sheets',tab==='Sheets');
- const sheetName=i=>SHORT[i]||S[i].name;
+ const sheetName=i=>SHORT[S[i].name]||S[i].name;
  // only the page you are on lists what's inside it
  $('tabs').replaceChildren(...PAGES.filter(n=>!ONLINE_PAGES.includes(n)||window.PB&&!PB.viewOnly).flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
  $('title').textContent=tab==='Start'?'All events':tab==='Sheets'?sheetName(si):tab;
@@ -457,5 +460,8 @@ __LABELJS__
 <script type="application/json" id="music">__MUSIC__</script>
 __MUSICJS__
 __CELLSJS__
+<script>
+__WORKBOOKJS__
+</script>
 __HOMEJS__
 __BACKUPJS__</main></body></html>

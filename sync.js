@@ -1,6 +1,13 @@
 // Sign-in, loading and live sync for the hosted version. No patch data lives in this file.
 (()=>{
-const EVENT='wdm-wc-christmas-2026';
+// which patch is open; the events table lists them all
+const FIRST={id:'wdm-wc-christmas-2026',campus:'West Des Moines',venue:'Worship Center',name:'Christmas 2026'};
+let EVENT=FIRST.id;
+const stored=(box,key)=>{try{return box.getItem(key)}catch{return null}},store=(box,key,v)=>{try{box.setItem(key,v)}catch{}};
+// the one picked in this tab, then the newest in your default venue or campus, then the last one opened
+function pickEvent(list){let usual={};try{usual=JSON.parse(stored(localStorage,'patchbook:default'))||{}}catch{}
+ const byId=id=>list.find(e=>e.id===id),newest=test=>[...list].reverse().find(test);
+ return byId(stored(sessionStorage,'patchbook:event'))||(usual.campus&&newest(e=>e.campus===usual.campus&&(!usual.venue||e.venue===usual.venue)))||byId(stored(localStorage,'patchbook:last'))||list.at(-1)||FIRST}
 const VIEWER='viewer@patchbook.local'; // the shared view-only login; its password is the code people type
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=i=>document.getElementById(i);
@@ -78,6 +85,11 @@ async function pullAll(){const{data,error}=await db.from('items').select('*').eq
 let rows=[];
 window.PB={changed,start(kind){return rows.filter(r=>r.kind===kind&&!r.deleted).map(r=>track(r).obj)}};
 const must=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+// each patch is loaded fresh, so switching reloads the page once everything is saved
+window.PB.open=async id=>{clearTimeout(timer);await flush();if(failed)throw new Error('Your last change has not saved yet. Try again in a moment.');
+ store(sessionStorage,'patchbook:event',id);store(sessionStorage,'patchbook:go','1');store(localStorage,'patchbook:last',id);location.reload()};
+window.PB.create=async a=>{must(await db.rpc('create_event',a));await window.PB.open(a.p_id)};
+window.PB.hide=async id=>{must(await db.from('events').update({hidden:true}).match({id}));window.PB.events=window.PB.events.filter(e=>e.id!==id)};
 window.PB.history=async()=>{const history=must(await db.from('history').select('*').eq('event',EVENT).order('n',{ascending:false}).limit(500));
  const items=must(await db.from('items').select('*').eq('event',EVENT).order('pos'));
  return{history,items,names:must(await db.rpc('member_names'))}};
@@ -99,6 +111,10 @@ async function load(){
  if(me.error){msg.textContent='Could not reach the database: '+me.error.message;return}
  if(!me.data.length){msg.textContent=session.user.email+' is not on the member list. Ask your admin to add it.';show('signout');return}
  window.PB.viewOnly=!!me.data[0].view_only;window.PB.isAdmin=!!me.data[0].is_admin;$('newpass').hidden=$('newname').hidden=window.PB.viewOnly;$('uname').value=me.data[0].username||'';
+ const events=await db.from('events').select('*').order('created_at');
+ window.PB.canAdd=!events.error; // false until events.sql has been run
+ window.PB.events=events.error?[FIRST]:events.data.filter(e=>!e.hidden);
+ window.PB.event=pickEvent(window.PB.events);EVENT=window.PB.event.id;
  const patch=await db.from('patch').select('key,value').eq('event',EVENT);
  const got=await db.from('items').select('*').eq('event',EVENT).order('pos');
  if(patch.error||got.error){msg.textContent='Could not load: '+(patch.error||got.error).message;show('signout');return}
