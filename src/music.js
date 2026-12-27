@@ -16,13 +16,17 @@ function musicView(v){const keep=()=>{if(window.PB)return PB.changed();try{local
  const field=(o,k,label,cls)=>el('input',{value:o[k]||'',readOnly:!!window.PB?.viewOnly,ariaLabel:label,className:cls||'',placeholder:cls?label:'',oninput:e=>{o[k]=e.target.value;keep()}});
  const dayOf=a=>(a.when||'').split(',').slice(0,2).join(',').trim(),days=[...new Set(acts.map(dayOf).filter(Boolean))];
  if(!days.includes(day))day='';
+ const shown=()=>acts.filter(a=>!day||dayOf(a)===day);
  const blank=i=>({name:i===7?'Piano Top':i===8?'Piano Bottom':'',snake:String(i+1),patch:String(i+1),mic:i===7||i===8?'DPA 4099':''});
  const all=on=>{acts.forEach(a=>on?opened.add(a):opened.delete(a));render()};
  v.append(el('div',{className:'row'},el('select',{ariaLabel:'Day',onchange:e=>{day=e.target.value;render()}},...['',...days].map(d=>el('option',{value:d,textContent:d||'All days',selected:d===day}))),
    !window.PB?.viewOnly&&el('button',{textContent:'+ Add act',onclick:()=>{const a={name:'',when:day,rehearsal:'',note:'',rows:Array.from({length:12},(_,i)=>blank(i))};acts.push(a);opened.add(a);keep();render()}}),
+   !window.PB?.viewOnly&&shown().length>0&&el('button',{textContent:day?'Remove all on this day':'Remove all',onclick:e=>{const gone=shown();
+     if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=`Click again to remove ${gone.length} act${gone.length===1?'':'s'}`;return}
+     for(const a of gone){acts.splice(acts.indexOf(a),1);opened.delete(a)}day='';keep();render()}}),
    el('button',{textContent:'Expand all',onclick:()=>all(true)}),el('button',{textContent:'Collapse all',onclick:()=>all(false)}),
    el('span',{className:'note'},window.PB?(PB.viewOnly?'View only.':'Edits are shared with everyone.'):'Edits are saved in this browser only.')),
-  el('div',{className:'acts'},...acts.filter(a=>!day||dayOf(a)===day).map(a=>{
+  el('div',{className:'acts'},...shown().map(a=>{
    const title=el('b',{}),times=el('span',{className:'note'});
    const head=()=>{title.textContent=a.name||'New act';title.className=a.done?'done':'';times.textContent=`Service: ${a.when||'not set'} · Rehearsal: ${a.rehearsal||'not set'}`};head();
    const labelled=(k,label,cls)=>{const f=field(a,k,label,cls);f.addEventListener('input',head);return el('label',{},label,f)};

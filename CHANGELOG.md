@@ -1,9 +1,10 @@
 # Changelog
 
-## [0.1.40] - 2026-12-27
+## [0.1.42] - 2026-12-27
 
 ### Added
 
+- A Remove all button on the Special Event page.
 - A Settings page for your username, email, password, default campus, venue and patch, light or dark theme, and signing out.
 - Admins can set each person as an Admin, a campus user or view only from Settings.
 - Campus users can add new patches for their own campus.
@@ -21,6 +22,7 @@
 ### Removed
 
 - The Show Files page.
+- The To Do page.
 
 ## [0.1.36] - 2026-12-26
 
