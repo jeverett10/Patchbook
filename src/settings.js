@@ -1,4 +1,4 @@
-// The Settings page: your account, where the app opens, light or dark, and (for superadmins) people.
+// The Settings page: your account, where the app opens, light or dark, and (for Admins) people.
 let settingsBox;
 function settingsView(v){if(settingsBox){v.append(settingsBox);return}
  const A=window.PB.account,campuses=Object.keys(TREE);
@@ -14,7 +14,7 @@ function settingsView(v){if(settingsBox){v.append(settingsBox);return}
   const old=field('Current password',{id:'set-old',type:'password',autocomplete:'current-password',required:true}),
    pw=field('New password',{id:'set-new',type:'password',autocomplete:'new-password',minLength:8,required:true}),
    again=field('New password again',{id:'set-again',type:'password',autocomplete:'new-password',required:true});
-  const mine=PB.super?'You are a superadmin: you can edit every campus.':A.campuses.length?`You can edit: ${A.campuses.join(', ')}.`:'You can view patches but not edit them yet. Ask a superadmin for your campus.';
+  const mine=PB.isAdmin?'Admin: you can edit every campus.':A.campuses.length?`Campus user: you can edit ${A.campuses.join(', ')}.`:'You can view patches but not edit them yet. Ask an Admin for your campus.';
   boxes.push(card('Your account',el('p',{},`Signed in as ${A.email}`),el('p',{className:'note'},mine),
    el('h3',{},'Username'),form('Save username',[uname],()=>A.setUsername(uname.value)),
    el('h3',{},'Email'),form('Change email',[mail],async()=>{await A.setEmail(mail.value.trim());return'Check your email for the confirmation link. Nothing changes until you open it.'}),
@@ -32,16 +32,20 @@ function settingsView(v){if(settingsBox){v.append(settingsBox);return}
  boxes.push(card('Appearance',el('p',{className:'note'},'Remembered on this device.'),theme));
  boxes.push(card('Sign out',el('div',{className:'row'},el('button',{id:'set-out',textContent:'Sign out',onclick:()=>A.signOut('local')}),
   !PB.viewer&&el('button',{textContent:'Sign out on every device',onclick:()=>A.signOut('global')}))));
- if(PB.super&&PB.canAssign)boxes.push(peopleCard(card,field,campuses));
+ if(PB.isAdmin&&PB.canAssign)boxes.push(peopleCard(card,field,campuses));
  settingsBox=el('div',{},...boxes);v.append(settingsBox)}
 function peopleCard(card,field,campuses){const list=el('div'),status=el('p',{className:'note',role:'status'});
  const check=(label,on)=>{const box=el('input',{type:'checkbox',checked:on});return[box,el('label',{},box,' '+label)]};
  const person=m=>{const isNew=!m.email,mail=isNew?field('Email of the new person',{id:'set-person',type:'email'}):el('b',{},m.email+(m.username?` (${m.username})`:''));
-  const places=campuses.map(c=>[c,...check(c,m.campuses.includes(c))]),[admin,adminL]=check('Can add and remove patches',m.is_admin),[sup,supL]=check('Superadmin',m.super),[view,viewL]=check('View only',m.view_only);
+  const places=campuses.map(c=>[c,...check(c,m.campuses.includes(c))]);
+  const now=m.view_only?'view':m.is_admin?'admin':'campus';
+  const role=el('select',{ariaLabel:'Role'},...[['campus','Campus user'],['admin','Admin'],['view','View only']].map(([value,textContent])=>el('option',{value,textContent,selected:value===now})));
+  // only a campus user needs campuses ticked
+  const ticks=el('div',{className:'checks',hidden:now!=='campus'},...places.map(x=>x[2]));role.onchange=()=>ticks.hidden=role.value!=='campus';
   const run=fn=>fn().then(()=>{status.textContent='Saved';return load()}).catch(e=>status.textContent=e.message);
-  return el('details',{className:'person',open:isNew},el('summary',{},isNew?'+ Add a person':m.email+(m.super?' · superadmin':m.view_only?' · view only':m.campuses.length?' · '+m.campuses.join(', '):' · no campus')),
-   isNew?mail:null,el('div',{className:'checks'},...places.map(x=>x[2])),el('div',{className:'checks'},adminL,supL,viewL),
-   el('div',{className:'row'},el('button',{textContent:'Save person',onclick:()=>run(()=>PB.members.save({p_email:isNew?mail.value:m.email,p_campuses:places.filter(x=>x[1].checked).map(x=>x[0]),p_admin:admin.checked,p_super:sup.checked,p_view:view.checked}))}),
+  return el('details',{className:'person',open:isNew},el('summary',{},isNew?'+ Add a person':m.email+(m.is_admin?' · Admin':m.view_only?' · view only':m.campuses.length?' · '+m.campuses.join(', '):' · no campus')),
+   isNew?mail:null,el('div',{className:'checks'},role),ticks,
+   el('div',{className:'row'},el('button',{textContent:'Save person',onclick:()=>run(()=>PB.members.save({p_email:isNew?mail.value:m.email,p_campuses:places.filter(x=>x[1].checked).map(x=>x[0]),p_admin:role.value==='admin',p_view:role.value==='view'}))}),
     !isNew&&m.email!==PB.account.email&&el('button',{textContent:'Remove access',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Sure?';return}run(()=>PB.members.remove(m.email))}})))};
  const load=()=>PB.members.list().then(all=>{const fresh=person({campuses:[],email:''});fresh.open=false;list.replaceChildren(...all.map(person),fresh)}).catch(e=>status.textContent=e.message);
  load();

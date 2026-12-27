@@ -51,7 +51,7 @@ async function exportBook(button){const label=button.textContent;button.disabled
   document.body.append(a);a.click();a.remove();button.textContent=label}
  catch(e){button.textContent='Export failed: '+e.message}button.disabled=false}
 function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'note'},'Choose a campus, venue and event. ☆ makes a campus or venue your default on this device.'),
- window.PB&&el('div',{className:'row'},PB.isAdmin&&PB.canAdd&&el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}}),el('button',{textContent:'Settings',onclick:()=>go('Settings')})),adding&&newPatchForm(),
+ window.PB&&el('div',{className:'row'},PB.canMake&&PB.canAdd&&el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}}),el('button',{textContent:'Settings',onclick:()=>go('Settings')})),adding&&newPatchForm(),
  el('div',{className:'campuses'},...first(Object.entries(TREE),usual.campus).map(([campus,venues])=>el('section',{className:'card'},el('h2',{},campus,star(campus)),
   ...first(Object.entries(venues),usual.campus===campus?usual.venue:null).map(([venue,events])=>el('div',{},el('h3',{},venue,star(campus,venue)),el('div',{className:'events'},...events.map(e=>typeof e==='string'?el('button',{onclick:()=>go('Home')},e):el('div',{className:'ev'},el('button',{textContent:e.name,onclick:()=>openPatch(e)}),
     window.PB?.isAdmin&&PB.canAdd&&PB.canEditCampus(e.campus)&&e.id!==NOW.id&&el('button',{className:'star',textContent:'Remove',ariaLabel:'Remove '+e.name,onclick:x=>{if(!x.target.dataset.sure){x.target.dataset.sure=1;x.target.textContent='Sure?';return}

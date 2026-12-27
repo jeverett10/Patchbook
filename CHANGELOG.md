@@ -1,17 +1,19 @@
 # Changelog
 
-## [0.1.37] - 2026-12-27
+## [0.1.39] - 2026-12-27
 
 ### Added
 
 - A Settings page for your username, email, password, default campus, venue and patch, light or dark theme, and signing out.
-- Superadmins can set who edits which campus from Settings.
+- Admins can set each person as an Admin, a campus user or view only from Settings.
+- Campus users can add new patches for their own campus.
 
 ### Changed
 
-- You can view every campus but only edit your own, unless you are a superadmin.
+- You can view every campus but only edit your own, unless you are an Admin.
 - Your default campus and venue now follow your account to other devices.
 - The Account menu in the sidebar moved to the Settings page.
+- The bottom of the sidebar now shows who is signed in, with a Sign out button.
 
 ## [0.1.36] - 2026-12-26
 

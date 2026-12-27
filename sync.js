@@ -113,12 +113,12 @@ async function load(){
  const me=await db.from('members').select('*').eq('email',session.user.email.toLowerCase());
  if(me.error){msg.textContent='Could not reach the database: '+me.error.message;return}
  if(!me.data.length){msg.textContent=session.user.email+' is not on the member list. Ask your admin to add it.';show('signout');return}
- const m=me.data[0],roles='super' in m; // false until roles.sql has been run
- window.PB.viewer=!!m.view_only;window.PB.super=!m.view_only&&!!(roles?m.super:m.is_admin);window.PB.isAdmin=!m.view_only&&!!(m.is_admin||m.super);window.PB.canAssign=roles;
- window.PB.canEditCampus=campus=>!m.view_only&&(!roles||!!m.super||(m.campuses||[]).includes(campus));
+ const m=me.data[0],roles='campuses' in m; // false until roles.sql has been run
+ window.PB.viewer=!!m.view_only;window.PB.isAdmin=!m.view_only&&!!m.is_admin;window.PB.canMake=window.PB.isAdmin||!m.view_only&&!!m.campuses?.length;window.PB.canAssign=roles;
+ window.PB.canEditCampus=campus=>!m.view_only&&(!roles||!!m.is_admin||m.campuses.includes(campus));
  // your default follows your account
  const usual=session.user.user_metadata?.usual;if(usual&&!m.view_only)store(localStorage,'patchbook:default',JSON.stringify(usual));
- window.PB.account=account(session.user,m);
+ window.PB.account=account(session.user,m);whoAmI(m.username||session.user.email);
  const events=await db.from('events').select('*').order('created_at');
  window.PB.canAdd=!events.error; // false until events.sql has been run
  window.PB.events=events.error?[FIRST]:events.data.filter(e=>!e.hidden);
@@ -129,8 +129,8 @@ async function load(){
  if(patch.error||got.error){msg.textContent='Could not load: '+(patch.error||got.error).message;show('signout');return}
  const P=Object.fromEntries(patch.data.map(r=>[r.key,r.value]));
  if(!['data','sheets','labels','issues'].every(k=>k in P)){
-  msg.textContent=window.PB.super?'No patch loaded yet. Choose your patchbook-seed.json file.':'No patch loaded yet. Ask your admin to import it.';
-  show(window.PB.super?'importer':'signout');return}
+  msg.textContent=window.PB.isAdmin?'No patch loaded yet. Choose your patchbook-seed.json file.':'No patch loaded yet. Ask your admin to import it.';
+  show(window.PB.isAdmin?'importer':'signout');return}
  rows=got.data;start(P)}
 function start(P){
  for(const k of['data','sheets','labels','issues'])$(k).textContent=JSON.stringify(P[k]);
@@ -164,10 +164,11 @@ $('viewform').onsubmit=async e=>{e.preventDefault();msg.textContent='Opening…'
  if(error)msg.textContent=error.message==='Invalid login credentials'?'That view-only code did not work.':error.message;else{$('viewcode').value='';load()}};
 $('seed').onchange=e=>e.target.files[0]&&importSeed(e.target.files[0]);
 const signOut=async scope=>{await db.auth.signOut({scope});if(scope==='global')store(sessionStorage,'patchbook:event','');location.reload()};
-$('signout').onclick=()=>signOut('local');
+$('signout').onclick=$('out').onclick=()=>signOut('local');
+const whoAmI=name=>$('who').textContent=window.PB.viewer?'Shared view-only login':'Signed in as '+name;
 function account(user,m){return{email:user.email.toLowerCase(),username:m.username||'',campuses:m.campuses||[],get theme(){return theme()},
  setTheme(t){store(localStorage,'patchbook:theme',t);applyTheme(t)},
- async setUsername(name){const{error}=await db.rpc('set_username',{p_name:name});if(error)throw new Error(error.code==='23505'?'That username is taken':error.message);this.username=name.trim().toLowerCase()},
+ async setUsername(name){const{error}=await db.rpc('set_username',{p_name:name});if(error)throw new Error(error.code==='23505'?'That username is taken':error.message);this.username=name.trim().toLowerCase();whoAmI(this.username||user.email)},
  async setEmail(email){must(await db.auth.updateUser({email},{emailRedirectTo:location.origin+location.pathname}))},
  async setPassword(current,next){const r=await db.auth.signInWithPassword({email:user.email,password:current});if(r.error)throw new Error('Your current password is not right.');must(await db.auth.updateUser({password:next}))},
  async saveDefault(usual){store(localStorage,'patchbook:default',JSON.stringify(usual));if(!m.view_only)must(await db.auth.updateUser({data:{usual}}))},
