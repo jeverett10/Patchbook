@@ -94,3 +94,4 @@ insert into public.members (email, is_admin) values ('you@example.com', true);
 insert into public.members (email, view_only) values ('viewer@patchbook.local', true);
 -- Then run upgrade.sql as well (usernames, change history, show files).
 -- and then events.sql (more than one patch).
+-- and then roles.sql (campus permissions).

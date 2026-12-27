@@ -10,8 +10,10 @@
 <meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
 <meta name="claude:search" content="A searchable audio console patch sheet. Type a source or port to see its path across consoles, browse each device and IO cage, and review flagged conflicts.">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#0c7580;--warn:#8a5300;--wbg:#fff3da}
-@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}}
+:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#0c7580;--warn:#8a5300;--wbg:#fff3da}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}
+.settings{max-width:640px}.settings h3{margin:14px 0 6px;font-size:14px}.settings form .row{margin:0}.person{border-top:1px solid var(--line);padding:8px 0}.person .checks{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 6px}
 select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -40,7 +42,7 @@ button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-col
 .waves .st{display:block;font-size:12px;color:var(--mut);white-space:nowrap}
 .waves select,.waves button{font-size:12px;padding:1px 5px}
 #tabs button.sub{padding:3px 10px 3px 22px;font-size:13px;color:var(--mut)}#tabs button.sub[aria-pressed=true]{color:var(--acc)}#tabs button.sub.l1{color:var(--ink)}#tabs button.sub.l1[aria-pressed=true]{color:var(--acc)}
-#sidefoot{margin-top:auto;padding:8px 4px 0}#sidefoot #account{flex-wrap:wrap;justify-content:space-between}#newpass,#newname{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+#sidefoot{margin-top:auto;padding:8px 4px 0}#sidefoot #account{flex-wrap:wrap;justify-content:space-between}
 #content{min-width:0;padding:14px 16px;max-width:1400px;width:100%}
 #shade{display:none}.drawer #shade{display:block}
 #pagehead{display:flex;gap:10px;align-items:center;margin-bottom:10px;min-height:36px}#title{margin:0;font-size:19px}
@@ -359,10 +361,10 @@ function filesView(v){if(filesBox){v.append(filesBox);return}
  const fail=e=>status.textContent=e.message;
  const load=()=>PB.files.list().then(files=>list.replaceChildren(files.length?el('table',{},el('tr',{},...['File','Note','Size','Uploaded','By','',''].map(t=>el('th',{},t))),...files.map(f=>el('tr',{},el('td',{},f.name),el('td',{},f.note),el('td',{},fileSize(f.size)),el('td',{},when(f.uploaded_at)),el('td',{},f.uploaded_by),
    el('td',{},el('button',{textContent:'Download',onclick:()=>PB.files.download(f).catch(fail)})),
-   el('td',{},PB.isAdmin&&el('button',{textContent:'Delete',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Sure?';return}PB.files.remove(f).then(load).catch(fail)}}))))):el('p',{className:'note'},'No show files saved yet.'))).catch(e=>fail({message:'Could not load the files: '+e.message}));
+   el('td',{},PB.isAdmin&&!PB.viewOnly&&el('button',{textContent:'Delete',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Sure?';return}PB.files.remove(f).then(load).catch(fail)}}))))):el('p',{className:'note'},'No show files saved yet.'))).catch(e=>fail({message:'Could not load the files: '+e.message}));
  const send=el('button',{textContent:'Upload',onclick:()=>{const file=pick.files[0];if(!file){status.textContent='Choose a file first.';return}
    send.disabled=true;status.textContent='Uploading…';PB.files.upload(file,note.value.trim()).then(()=>{pick.value='';note.value='';status.textContent='Saved '+file.name;return load()}).catch(fail).finally(()=>send.disabled=false)}});
- filesBox=el('div',{},el('div',{className:'row'},pick,note,send),el('p',{className:'note'},'Zip a show folder before uploading it.'),status,list);v.append(filesBox);load()}
+ filesBox=el('div',{},!PB.viewOnly&&el('div',{className:'row'},pick,note,send),!PB.viewOnly&&el('p',{className:'note'},'Zip a show folder before uploading it.'),status,list);v.append(filesBox);load()}
 // ---- plugin picker: common Waves plugins, plus whatever has already been typed in any patch
 const WAVES=['API 2500','API 550','C4 Multiband','C6 Multiband','CLA-2A','CLA-3A','CLA-76','DeEsser','Doubler','F6 Dynamic EQ','H-Delay','H-Reverb','L1 Limiter','L2 Limiter','L3 Multimaximizer','MaxxBass','NS1','PuigTec EQP-1A','Q10 Equalizer','Renaissance Bass','Renaissance Compressor','Renaissance EQ','Renaissance Vox','RVerb','Sibilance','SSL E-Channel','SSL G-Master Buss Compressor','SuperTap','TrueVerb','Vocal Rider','Waves Tune Real-Time','WNS','X-Noise'];
 function pluginCell(row){const td=textCell(row,'plugins','Plugins');if(window.PB?.viewOnly)return td;
@@ -395,7 +397,7 @@ function cageTable(c){const box=$('tbl'),out=[];
 function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
  const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
  box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
-const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Show Files','To Do'];
+const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Show Files','To Do','Settings'];
 const ICONS={Home:'M3 11l9-7 9 7M5 10v10h14V10',Sheets:'M4 4h16v16H4zM4 10h16M10 4v16',Devices:'M3 5h18v11H3zM8 20h8M12 16v4',Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',More:'M5 12h.01M12 12h.01M19 12h.01'};
 const drawer=on=>document.body.classList.toggle('drawer',on);
 const nav=(n,i)=>{tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
@@ -423,7 +425,7 @@ function subItems(n){
 function chrome(){$('shell').hidden=false;document.body.classList.toggle('start',tab==='Start');document.body.classList.toggle('sheets',tab==='Sheets');
  const sheetName=i=>SHORT[S[i].name]||S[i].name;
  // only the page you are on lists what's inside it
- $('tabs').replaceChildren(...PAGES.filter(n=>!ONLINE_PAGES.includes(n)||window.PB&&!PB.viewOnly).flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
+ $('tabs').replaceChildren(...PAGES.filter(n=>n==='Settings'?window.PB:!ONLINE_PAGES.includes(n)||window.PB&&!PB.viewer).flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
  $('title').textContent=tab==='Start'?'All events':tab==='Sheets'?sheetName(si):tab;
  $('sheetpick').replaceChildren(...S.map((x,i)=>el('option',{value:i,textContent:sheetName(i),selected:i===si})));
  $('allfind').hidden=tab==='Home'||tab==='Search';
@@ -432,8 +434,10 @@ $('sheetpick').onchange=e=>nav('Sheets',+e.target.value);
 $('shade').onclick=()=>drawer(false);$('topmark').onclick=()=>drawer(true);
 $('allfind').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){q=e.target.value;e.target.value='';nav('Search')}};
 function render(){window.refreshCells?.();if(tab==='Waves'){tab='Devices';con='waves'}chrome();
- const v=$('view');v.replaceChildren();if(tab!=='Show Files')filesBox=null;if(tab!=='History')historyBox=null;
- if(tab==='History')historyView(v);
+ const v=$('view');v.replaceChildren();if(tab!=='Show Files')filesBox=null;if(tab!=='History')historyBox=null;if(tab!=='Settings')settingsBox=null;
+ if(window.PB?.viewOnly&&!PB.viewer&&!['Start','Settings','To Do'].includes(tab))v.append(el('p',{className:'note'},`View only: you don't have edit access for ${PB.event.campus}.`));
+ if(tab==='Settings')settingsView(v);
+ else if(tab==='History')historyView(v);
  else if(tab==='Show Files')filesView(v);
  else if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
@@ -462,6 +466,9 @@ __MUSICJS__
 __CELLSJS__
 <script>
 __WORKBOOKJS__
+</script>
+<script>
+__SETTINGSJS__
 </script>
 __HOMEJS__
 __BACKUPJS__</main></body></html>

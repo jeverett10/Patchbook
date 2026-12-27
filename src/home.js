@@ -9,7 +9,7 @@ const go=n=>{tab=n;render()};
 const TREE={'West Des Moines':{'Worship Center':['Christmas 2026'],Chapel:[],Bridge:[],'The Well':[]},Ankeny:{},Waukee:{},'Hope+Elim':{},Grimes:{},'Iowa City':{},Ames:{}};
 // the default campus or venue is remembered on this device
 const HOMEKEY='patchbook:default';let usual={};try{usual=JSON.parse(localStorage.getItem(HOMEKEY))||{}}catch{}
-function setUsual(campus,venue){const same=usual.campus===campus&&usual.venue===venue;usual=same?{}:{campus,venue};try{localStorage.setItem(HOMEKEY,JSON.stringify(usual))}catch{}render()}
+function setUsual(campus,venue){const same=usual.campus===campus&&usual.venue===venue;usual=same?{}:{campus,venue};window.PB?PB.account.saveDefault(usual).catch(e=>console.warn(e)):null;render()}
 function star(campus,venue){const on=usual.campus===campus&&usual.venue===venue;
  return el('button',{className:'star',textContent:on?'★ Default':'☆',title:on?'Stop using as default':'Make default',ariaLabel:`${on?'Default':'Make default'}: ${venue||campus}`,ariaPressed:String(on),onclick:()=>setUsual(campus,venue)})}
 const first=(list,name)=>list.sort((a,b)=>(b[0]===name)-(a[0]===name));
@@ -20,13 +20,13 @@ if(EVENTS.length){for(const venues of Object.values(TREE))for(const k in venues)
 if(NOW){$('event').querySelector('b').textContent=NOW.name+' ▾';$('event').querySelector('span').textContent=`${NOW.campus==='West Des Moines'?'WDM':NOW.campus} · ${NOW.venue}`}
 // straight to the patch after switching to it, or when it is in your default venue
 let justOpened=false;try{justOpened=!!sessionStorage.getItem('patchbook:go');sessionStorage.removeItem('patchbook:go')}catch{}
-if(justOpened||NOW&&usual.campus===NOW.campus&&usual.venue===NOW.venue)tab='Home';
+if(justOpened||NOW&&(usual.event===NOW.id||usual.campus===NOW.campus&&usual.venue===NOW.venue))tab='Home';
 let adding=false;
 const openPatch=e=>e.id===NOW?.id?go('Home'):PB.open(e.id).catch(x=>alert(x.message));
 let excel;const loadExcel=()=>excel||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/exceljs.min.js';s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{excel=null;no(new Error('Could not load the spreadsheet reader.'))};document.head.append(s)});
 const newBoxes=()=>[[1,1],[33,9]].map(([start,ostart],i)=>({name:'SB-'+(i+1),src:'jacks',start,size:32,osrc:'mon',ostart,osize:8,edit:{},oedit:{}}));
 function newPatchForm(){const status=el('p',{className:'note',role:'status'});
- const campus=el('select',{id:'npcampus',ariaLabel:'Campus',onchange:()=>venues()},...Object.keys(TREE).map(c=>el('option',{value:c,textContent:c,selected:c===(NOW?.campus||'')})));
+ const campus=el('select',{id:'npcampus',ariaLabel:'Campus',onchange:()=>venues()},...Object.keys(TREE).filter(c=>PB.canEditCampus(c)).map(c=>el('option',{value:c,textContent:c,selected:c===(NOW?.campus||'')})));
  const list=el('datalist',{id:'npvenues'}),venue=el('input',{id:'npvenue',placeholder:'Venue',ariaLabel:'Venue',value:NOW?.venue||''});venue.setAttribute('list','npvenues');
  const venues=()=>list.replaceChildren(...Object.keys(TREE[campus.value]||{}).map(v=>el('option',{value:v})));venues();
  const name=el('input',{id:'npname',placeholder:'Name, e.g. Christmas 2027',ariaLabel:'Patch name'});
@@ -51,10 +51,10 @@ async function exportBook(button){const label=button.textContent;button.disabled
   document.body.append(a);a.click();a.remove();button.textContent=label}
  catch(e){button.textContent='Export failed: '+e.message}button.disabled=false}
 function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'note'},'Choose a campus, venue and event. ☆ makes a campus or venue your default on this device.'),
- window.PB?.isAdmin&&PB.canAdd&&el('div',{className:'row'},el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}})),adding&&newPatchForm(),
+ window.PB&&el('div',{className:'row'},PB.isAdmin&&PB.canAdd&&el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}}),el('button',{textContent:'Settings',onclick:()=>go('Settings')})),adding&&newPatchForm(),
  el('div',{className:'campuses'},...first(Object.entries(TREE),usual.campus).map(([campus,venues])=>el('section',{className:'card'},el('h2',{},campus,star(campus)),
   ...first(Object.entries(venues),usual.campus===campus?usual.venue:null).map(([venue,events])=>el('div',{},el('h3',{},venue,star(campus,venue)),el('div',{className:'events'},...events.map(e=>typeof e==='string'?el('button',{onclick:()=>go('Home')},e):el('div',{className:'ev'},el('button',{textContent:e.name,onclick:()=>openPatch(e)}),
-    window.PB?.isAdmin&&PB.canAdd&&e.id!==NOW.id&&el('button',{className:'star',textContent:'Remove',ariaLabel:'Remove '+e.name,onclick:x=>{if(!x.target.dataset.sure){x.target.dataset.sure=1;x.target.textContent='Sure?';return}
+    window.PB?.isAdmin&&PB.canAdd&&PB.canEditCampus(e.campus)&&e.id!==NOW.id&&el('button',{className:'star',textContent:'Remove',ariaLabel:'Remove '+e.name,onclick:x=>{if(!x.target.dataset.sure){x.target.dataset.sure=1;x.target.textContent='Sure?';return}
      PB.hide(e.id).then(()=>location.reload()).catch(y=>alert(y.message))}}))),!events.length&&el('div',{className:'note'},'No patch added yet')))),
   !Object.keys(venues).length&&el('div',{className:'note'},'No patch added yet'))))))}
 function homeView(v){

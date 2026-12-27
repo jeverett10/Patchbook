@@ -5,7 +5,7 @@ URL='https://yuffsvjmpbcvvceeppby.supabase.co'
 KEY='sb_publishable_YcJtv_NuNYiony39QkjgNw_kdbwVDKT'   # public by design; row level security protects the data
 def read(f): return open(f,encoding='utf-8').read()
 page=read('page.html')
-for k,f in (('__DERIVEJS__','derive.js'),('__LABELJS__','labels.js'),('__MUSICJS__','music.js'),('__CELLSJS__','cells.js'),('__HOMEJS__','home.js'),('__WORKBOOKJS__','workbook.js'),('__BACKUPJS__','backup.js')): page=page.replace(k,read(f))
+for k,f in (('__DERIVEJS__','derive.js'),('__LABELJS__','labels.js'),('__MUSICJS__','music.js'),('__CELLSJS__','cells.js'),('__HOMEJS__','home.js'),('__WORKBOOKJS__','workbook.js'),('__SETTINGSJS__','settings.js'),('__BACKUPJS__','backup.js')): page=page.replace(k,read(f))
 for k in ('__ISSUES__','__SHEETS__','__DATA__','__LABELS__','__MUSIC__'): page=page.replace(k,'null')
 page=re.sub(r'<meta name="claude:search"[^>]*>\n','',page)
 page=re.sub(r'<script src="https://cdnjs[^"]*jspdf[^"]*"></script>','',page)
@@ -18,7 +18,7 @@ gate='''<style>[hidden]{display:none!important}#gate{max-width:340px;margin:12vh
 <form id="signin" hidden><input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Email or username" aria-label="Email or username" required><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required><button>Sign in</button></form>
 <form id="viewform" hidden style="margin-top:24px"><input id="viewcode" type="password" autocomplete="off" placeholder="View-only code" aria-label="View-only code" required><button>View only</button></form>
 <div id="importer" hidden><input id="seed" type="file" accept=".json" aria-label="Seed file"></div><button id="signout" hidden>Sign out</button></div>
-<div id="account" hidden><span id="state" class="note" role="status"></span><details><summary>Account</summary><form id="newname"><input id="uname" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9._\\-]{3,30}" title="3 to 30 letters, numbers, dots, dashes or underscores" placeholder="Username" aria-label="Username"><button>Save username</button></form><form id="newpass"><input id="pw2" type="password" minlength="8" autocomplete="new-password" placeholder="New password" aria-label="New password" required><button>Change password</button></form><button id="out">Sign out</button></details></div>
+<div id="account" hidden><span id="state" class="note" role="status"></span></div>
 '''
 gate=gate.replace('__LOGO__',re.search(r'<button id="brand"[^>]*>(.*?)</button>',page,re.S).group(1))
 tail=('<script type="text/template" id="app">'+'\n;\n'.join(code)+'</script>\n'

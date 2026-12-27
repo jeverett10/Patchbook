@@ -7,7 +7,10 @@ const stored=(box,key)=>{try{return box.getItem(key)}catch{return null}},store=(
 // the one picked in this tab, then the newest in your default venue or campus, then the last one opened
 function pickEvent(list){let usual={};try{usual=JSON.parse(stored(localStorage,'patchbook:default'))||{}}catch{}
  const byId=id=>list.find(e=>e.id===id),newest=test=>[...list].reverse().find(test);
- return byId(stored(sessionStorage,'patchbook:event'))||(usual.campus&&newest(e=>e.campus===usual.campus&&(!usual.venue||e.venue===usual.venue)))||byId(stored(localStorage,'patchbook:last'))||list.at(-1)||FIRST}
+ return byId(stored(sessionStorage,'patchbook:event'))||byId(usual.event)||(usual.campus&&newest(e=>e.campus===usual.campus&&(!usual.venue||e.venue===usual.venue)))||byId(stored(localStorage,'patchbook:last'))||list.at(-1)||FIRST}
+// light or dark, remembered on this device
+const theme=()=>{try{return localStorage.getItem('patchbook:theme')||''}catch{return''}};
+const applyTheme=t=>{if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme};applyTheme(theme());
 const VIEWER='viewer@patchbook.local'; // the shared view-only login; its password is the code people type
 const db=supabase.createClient(CONFIG.url,CONFIG.key);
 const $=i=>document.getElementById(i);
@@ -107,21 +110,27 @@ async function load(){
  const{data:{session}}=await db.auth.getSession();
  if(!session){show('signin');return}
  msg.textContent='Loading…';
- const me=await db.from('members').select('*');
+ const me=await db.from('members').select('*').eq('email',session.user.email.toLowerCase());
  if(me.error){msg.textContent='Could not reach the database: '+me.error.message;return}
  if(!me.data.length){msg.textContent=session.user.email+' is not on the member list. Ask your admin to add it.';show('signout');return}
- window.PB.viewOnly=!!me.data[0].view_only;window.PB.isAdmin=!!me.data[0].is_admin;$('newpass').hidden=$('newname').hidden=window.PB.viewOnly;$('uname').value=me.data[0].username||'';
+ const m=me.data[0],roles='super' in m; // false until roles.sql has been run
+ window.PB.viewer=!!m.view_only;window.PB.super=!m.view_only&&!!(roles?m.super:m.is_admin);window.PB.isAdmin=!m.view_only&&!!(m.is_admin||m.super);window.PB.canAssign=roles;
+ window.PB.canEditCampus=campus=>!m.view_only&&(!roles||!!m.super||(m.campuses||[]).includes(campus));
+ // your default follows your account
+ const usual=session.user.user_metadata?.usual;if(usual&&!m.view_only)store(localStorage,'patchbook:default',JSON.stringify(usual));
+ window.PB.account=account(session.user,m);
  const events=await db.from('events').select('*').order('created_at');
  window.PB.canAdd=!events.error; // false until events.sql has been run
  window.PB.events=events.error?[FIRST]:events.data.filter(e=>!e.hidden);
  window.PB.event=pickEvent(window.PB.events);EVENT=window.PB.event.id;
+ window.PB.viewOnly=!window.PB.canEditCampus(window.PB.event.campus);
  const patch=await db.from('patch').select('key,value').eq('event',EVENT);
  const got=await db.from('items').select('*').eq('event',EVENT).order('pos');
  if(patch.error||got.error){msg.textContent='Could not load: '+(patch.error||got.error).message;show('signout');return}
  const P=Object.fromEntries(patch.data.map(r=>[r.key,r.value]));
  if(!['data','sheets','labels','issues'].every(k=>k in P)){
-  msg.textContent=me.data[0].is_admin?'No patch loaded yet. Choose your patchbook-seed.json file.':'No patch loaded yet. Ask your admin to import it.';
-  show(me.data[0].is_admin?'importer':'signout');return}
+  msg.textContent=window.PB.super?'No patch loaded yet. Choose your patchbook-seed.json file.':'No patch loaded yet. Ask your admin to import it.';
+  show(window.PB.super?'importer':'signout');return}
  rows=got.data;start(P)}
 function start(P){
  for(const k of['data','sheets','labels','issues'])$(k).textContent=JSON.stringify(P[k]);
@@ -154,11 +163,15 @@ $('viewform').onsubmit=async e=>{e.preventDefault();msg.textContent='Opening…'
  const{error}=await db.auth.signInWithPassword({email:VIEWER,password:$('viewcode').value.trim()});
  if(error)msg.textContent=error.message==='Invalid login credentials'?'That view-only code did not work.':error.message;else{$('viewcode').value='';load()}};
 $('seed').onchange=e=>e.target.files[0]&&importSeed(e.target.files[0]);
-const out=async()=>{await db.auth.signOut({scope:'local'});location.reload()};
-$('signout').onclick=out;$('out').onclick=out;
-$('newname').onsubmit=async e=>{e.preventDefault();const{error}=await db.rpc('set_username',{p_name:$('uname').value});
- state.textContent=!error?'Username saved':error.code==='23505'?'That username is taken':error.message;if(!error)e.target.closest('details').open=false};
-$('newpass').onsubmit=async e=>{e.preventDefault();const{error}=await db.auth.updateUser({password:$('pw2').value});
- state.textContent=error?error.message:'Password changed';if(!error){$('pw2').value='';e.target.closest('details').open=false}};
+const signOut=async scope=>{await db.auth.signOut({scope});if(scope==='global')store(sessionStorage,'patchbook:event','');location.reload()};
+$('signout').onclick=()=>signOut('local');
+function account(user,m){return{email:user.email.toLowerCase(),username:m.username||'',campuses:m.campuses||[],get theme(){return theme()},
+ setTheme(t){store(localStorage,'patchbook:theme',t);applyTheme(t)},
+ async setUsername(name){const{error}=await db.rpc('set_username',{p_name:name});if(error)throw new Error(error.code==='23505'?'That username is taken':error.message);this.username=name.trim().toLowerCase()},
+ async setEmail(email){must(await db.auth.updateUser({email},{emailRedirectTo:location.origin+location.pathname}))},
+ async setPassword(current,next){const r=await db.auth.signInWithPassword({email:user.email,password:current});if(r.error)throw new Error('Your current password is not right.');must(await db.auth.updateUser({password:next}))},
+ async saveDefault(usual){store(localStorage,'patchbook:default',JSON.stringify(usual));if(!m.view_only)must(await db.auth.updateUser({data:{usual}}))},
+ signOut}}
+window.PB.members={async list(){return must(await db.rpc('list_members'))},async save(a){must(await db.rpc('save_member',a))},async remove(email){must(await db.rpc('remove_member',{p_email:email}))}};
 load();
 })();

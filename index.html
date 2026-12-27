@@ -9,8 +9,10 @@
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#0c7580;--warn:#8a5300;--wbg:#fff3da}
-@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}}
+:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#17191d;--mut:#666d78;--line:#dfe2e7;--acc:#0c7580;--warn:#8a5300;--wbg:#fff3da}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111317;--card:#1a1d23;--ink:#e9ebee;--mut:#9aa1ac;--line:#2c313a;--acc:#35d3dc;--warn:#ffcb70;--wbg:#33270f}
+.settings{max-width:640px}.settings h3{margin:14px 0 6px;font-size:14px}.settings form .row{margin:0}.person{border-top:1px solid var(--line);padding:8px 0}.person .checks{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 6px}
 select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -39,7 +41,7 @@ button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-col
 .waves .st{display:block;font-size:12px;color:var(--mut);white-space:nowrap}
 .waves select,.waves button{font-size:12px;padding:1px 5px}
 #tabs button.sub{padding:3px 10px 3px 22px;font-size:13px;color:var(--mut)}#tabs button.sub[aria-pressed=true]{color:var(--acc)}#tabs button.sub.l1{color:var(--ink)}#tabs button.sub.l1[aria-pressed=true]{color:var(--acc)}
-#sidefoot{margin-top:auto;padding:8px 4px 0}#sidefoot #account{flex-wrap:wrap;justify-content:space-between}#newpass,#newname{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+#sidefoot{margin-top:auto;padding:8px 4px 0}#sidefoot #account{flex-wrap:wrap;justify-content:space-between}
 #content{min-width:0;padding:14px 16px;max-width:1400px;width:100%}
 #shade{display:none}.drawer #shade{display:block}
 #pagehead{display:flex;gap:10px;align-items:center;margin-bottom:10px;min-height:36px}#title{margin:0;font-size:19px}
@@ -105,6 +107,7 @@ details.card{padding:8px 12px}summary{cursor:pointer}
 
 
 
+
 <style>
 .home{max-width:980px;margin:0 auto}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:18px}
 .tiles button{text-align:left;padding:14px;border-radius:10px}.tiles b{display:block;font-size:16px}.tiles span{color:var(--mut);font-size:13px}
@@ -119,7 +122,7 @@ details.card{padding:8px 12px}summary{cursor:pointer}
 <form id="signin" hidden><input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Email or username" aria-label="Email or username" required><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required><button>Sign in</button></form>
 <form id="viewform" hidden style="margin-top:24px"><input id="viewcode" type="password" autocomplete="off" placeholder="View-only code" aria-label="View-only code" required><button>View only</button></form>
 <div id="importer" hidden><input id="seed" type="file" accept=".json" aria-label="Seed file"></div><button id="signout" hidden>Sign out</button></div>
-<div id="account" hidden><span id="state" class="note" role="status"></span><details><summary>Account</summary><form id="newname"><input id="uname" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 letters, numbers, dots, dashes or underscores" placeholder="Username" aria-label="Username"><button>Save username</button></form><form id="newpass"><input id="pw2" type="password" minlength="8" autocomplete="new-password" placeholder="New password" aria-label="New password" required><button>Change password</button></form><button id="out">Sign out</button></details></div>
+<div id="account" hidden><span id="state" class="note" role="status"></span></div>
 <script type="text/template" id="app">
 // Builds what Search, Consoles, Waves and Stage Box Labels use, straight from the sheets.
 // Columns are counted from 0 (A = 0) as they appear in each sheet.
@@ -445,10 +448,10 @@ function filesView(v){if(filesBox){v.append(filesBox);return}
  const fail=e=>status.textContent=e.message;
  const load=()=>PB.files.list().then(files=>list.replaceChildren(files.length?el('table',{},el('tr',{},...['File','Note','Size','Uploaded','By','',''].map(t=>el('th',{},t))),...files.map(f=>el('tr',{},el('td',{},f.name),el('td',{},f.note),el('td',{},fileSize(f.size)),el('td',{},when(f.uploaded_at)),el('td',{},f.uploaded_by),
    el('td',{},el('button',{textContent:'Download',onclick:()=>PB.files.download(f).catch(fail)})),
-   el('td',{},PB.isAdmin&&el('button',{textContent:'Delete',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Sure?';return}PB.files.remove(f).then(load).catch(fail)}}))))):el('p',{className:'note'},'No show files saved yet.'))).catch(e=>fail({message:'Could not load the files: '+e.message}));
+   el('td',{},PB.isAdmin&&!PB.viewOnly&&el('button',{textContent:'Delete',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Sure?';return}PB.files.remove(f).then(load).catch(fail)}}))))):el('p',{className:'note'},'No show files saved yet.'))).catch(e=>fail({message:'Could not load the files: '+e.message}));
  const send=el('button',{textContent:'Upload',onclick:()=>{const file=pick.files[0];if(!file){status.textContent='Choose a file first.';return}
    send.disabled=true;status.textContent='Uploading…';PB.files.upload(file,note.value.trim()).then(()=>{pick.value='';note.value='';status.textContent='Saved '+file.name;return load()}).catch(fail).finally(()=>send.disabled=false)}});
- filesBox=el('div',{},el('div',{className:'row'},pick,note,send),el('p',{className:'note'},'Zip a show folder before uploading it.'),status,list);v.append(filesBox);load()}
+ filesBox=el('div',{},!PB.viewOnly&&el('div',{className:'row'},pick,note,send),!PB.viewOnly&&el('p',{className:'note'},'Zip a show folder before uploading it.'),status,list);v.append(filesBox);load()}
 // ---- plugin picker: common Waves plugins, plus whatever has already been typed in any patch
 const WAVES=['API 2500','API 550','C4 Multiband','C6 Multiband','CLA-2A','CLA-3A','CLA-76','DeEsser','Doubler','F6 Dynamic EQ','H-Delay','H-Reverb','L1 Limiter','L2 Limiter','L3 Multimaximizer','MaxxBass','NS1','PuigTec EQP-1A','Q10 Equalizer','Renaissance Bass','Renaissance Compressor','Renaissance EQ','Renaissance Vox','RVerb','Sibilance','SSL E-Channel','SSL G-Master Buss Compressor','SuperTap','TrueVerb','Vocal Rider','Waves Tune Real-Time','WNS','X-Noise'];
 function pluginCell(row){const td=textCell(row,'plugins','Plugins');if(window.PB?.viewOnly)return td;
@@ -481,7 +484,7 @@ function cageTable(c){const box=$('tbl'),out=[];
 function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
  const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
  box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
-const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Show Files','To Do'];
+const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Show Files','To Do','Settings'];
 const ICONS={Home:'M3 11l9-7 9 7M5 10v10h14V10',Sheets:'M4 4h16v16H4zM4 10h16M10 4v16',Devices:'M3 5h18v11H3zM8 20h8M12 16v4',Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',More:'M5 12h.01M12 12h.01M19 12h.01'};
 const drawer=on=>document.body.classList.toggle('drawer',on);
 const nav=(n,i)=>{tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
@@ -509,7 +512,7 @@ function subItems(n){
 function chrome(){$('shell').hidden=false;document.body.classList.toggle('start',tab==='Start');document.body.classList.toggle('sheets',tab==='Sheets');
  const sheetName=i=>SHORT[S[i].name]||S[i].name;
  // only the page you are on lists what's inside it
- $('tabs').replaceChildren(...PAGES.filter(n=>!ONLINE_PAGES.includes(n)||window.PB&&!PB.viewOnly).flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
+ $('tabs').replaceChildren(...PAGES.filter(n=>n==='Settings'?window.PB:!ONLINE_PAGES.includes(n)||window.PB&&!PB.viewer).flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
  $('title').textContent=tab==='Start'?'All events':tab==='Sheets'?sheetName(si):tab;
  $('sheetpick').replaceChildren(...S.map((x,i)=>el('option',{value:i,textContent:sheetName(i),selected:i===si})));
  $('allfind').hidden=tab==='Home'||tab==='Search';
@@ -518,8 +521,10 @@ $('sheetpick').onchange=e=>nav('Sheets',+e.target.value);
 $('shade').onclick=()=>drawer(false);$('topmark').onclick=()=>drawer(true);
 $('allfind').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){q=e.target.value;e.target.value='';nav('Search')}};
 function render(){window.refreshCells?.();if(tab==='Waves'){tab='Devices';con='waves'}chrome();
- const v=$('view');v.replaceChildren();if(tab!=='Show Files')filesBox=null;if(tab!=='History')historyBox=null;
- if(tab==='History')historyView(v);
+ const v=$('view');v.replaceChildren();if(tab!=='Show Files')filesBox=null;if(tab!=='History')historyBox=null;if(tab!=='Settings')settingsBox=null;
+ if(window.PB?.viewOnly&&!PB.viewer&&!['Start','Settings','To Do'].includes(tab))v.append(el('p',{className:'note'},`View only: you don't have edit access for ${PB.event.campus}.`));
+ if(tab==='Settings')settingsView(v);
+ else if(tab==='History')historyView(v);
  else if(tab==='Show Files')filesView(v);
  else if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
@@ -715,12 +720,64 @@ root.PBWorkbook={read,write};
 
 ;
 
+// The Settings page: your account, where the app opens, light or dark, and (for superadmins) people.
+let settingsBox;
+function settingsView(v){if(settingsBox){v.append(settingsBox);return}
+ const A=window.PB.account,campuses=Object.keys(TREE);
+ const card=(title,...kids)=>el('div',{className:'card settings'},el('h2',{},title),...kids);
+ const field=(label,props)=>el('input',{ariaLabel:label,placeholder:label,...props});
+ // one form with a button, saying how it went
+ const form=(button,inputs,run)=>{const status=el('p',{className:'note',role:'status'}),b=el('button',{textContent:button});
+  return el('form',{onsubmit:async e=>{e.preventDefault();b.disabled=true;status.textContent='Saving…';try{status.textContent=await run()||'Saved'}catch(x){status.textContent=x.message}b.disabled=false}},el('div',{className:'row'},...inputs,b),status)};
+ const boxes=[];
+ if(!PB.viewer){
+  const uname=field('Username',{id:'set-uname',value:A.username,pattern:'[A-Za-z0-9._\\-]{3,30}',title:'3 to 30 letters, numbers, dots, dashes or underscores',autocapitalize:'none'});
+  const mail=field('New email',{id:'set-email',type:'email',required:true});
+  const old=field('Current password',{id:'set-old',type:'password',autocomplete:'current-password',required:true}),
+   pw=field('New password',{id:'set-new',type:'password',autocomplete:'new-password',minLength:8,required:true}),
+   again=field('New password again',{id:'set-again',type:'password',autocomplete:'new-password',required:true});
+  const mine=PB.super?'You are a superadmin: you can edit every campus.':A.campuses.length?`You can edit: ${A.campuses.join(', ')}.`:'You can view patches but not edit them yet. Ask a superadmin for your campus.';
+  boxes.push(card('Your account',el('p',{},`Signed in as ${A.email}`),el('p',{className:'note'},mine),
+   el('h3',{},'Username'),form('Save username',[uname],()=>A.setUsername(uname.value)),
+   el('h3',{},'Email'),form('Change email',[mail],async()=>{await A.setEmail(mail.value.trim());return'Check your email for the confirmation link. Nothing changes until you open it.'}),
+   el('h3',{},'Password'),form('Change password',[old,pw,again],async()=>{if(pw.value!==again.value)throw new Error('The new passwords do not match.');await A.setPassword(old.value,pw.value);old.value=pw.value=again.value='';return'Password changed'})))}
+ // where the app opens
+ const pick=(label,id)=>el('select',{id,ariaLabel:label});
+ const campus=pick('Default campus','set-campus'),venue=pick('Default venue','set-venue'),patch=pick('Default patch','set-patch');
+ const fill=(sel,first,list,now)=>sel.replaceChildren(el('option',{value:'',textContent:first}),...list.map(([val,t])=>el('option',{value:val,textContent:t,selected:val===now})));
+ const venues=()=>{fill(venue,'Any venue',Object.keys(TREE[campus.value]||{}).map(x=>[x,x]),usual.campus===campus.value?usual.venue:'');patches()};
+ const patches=()=>fill(patch,'Newest patch',EVENTS.filter(e=>e.campus===campus.value&&e.venue===venue.value).map(e=>[e.id,e.name]),usual.event);
+ fill(campus,'No default',campuses.map(x=>[x,x]),usual.campus);venues();campus.onchange=venues;venue.onchange=patches;
+ boxes.push(card('Open to',el('p',{className:'note'},PB.viewer?'Remembered on this device.':'Follows your account to any device.'),
+  form('Save default',[campus,venue,patch],async()=>{usual=campus.value?{campus:campus.value,venue:venue.value||undefined,event:patch.value||undefined}:{};await A.saveDefault(usual)})));
+ const theme=pick('Theme','set-theme');fill(theme,'Match this device',[['light','Light'],['dark','Dark']],A.theme);theme.onchange=()=>A.setTheme(theme.value);
+ boxes.push(card('Appearance',el('p',{className:'note'},'Remembered on this device.'),theme));
+ boxes.push(card('Sign out',el('div',{className:'row'},el('button',{id:'set-out',textContent:'Sign out',onclick:()=>A.signOut('local')}),
+  !PB.viewer&&el('button',{textContent:'Sign out on every device',onclick:()=>A.signOut('global')}))));
+ if(PB.super&&PB.canAssign)boxes.push(peopleCard(card,field,campuses));
+ settingsBox=el('div',{},...boxes);v.append(settingsBox)}
+function peopleCard(card,field,campuses){const list=el('div'),status=el('p',{className:'note',role:'status'});
+ const check=(label,on)=>{const box=el('input',{type:'checkbox',checked:on});return[box,el('label',{},box,' '+label)]};
+ const person=m=>{const isNew=!m.email,mail=isNew?field('Email of the new person',{id:'set-person',type:'email'}):el('b',{},m.email+(m.username?` (${m.username})`:''));
+  const places=campuses.map(c=>[c,...check(c,m.campuses.includes(c))]),[admin,adminL]=check('Can add and remove patches',m.is_admin),[sup,supL]=check('Superadmin',m.super),[view,viewL]=check('View only',m.view_only);
+  const run=fn=>fn().then(()=>{status.textContent='Saved';return load()}).catch(e=>status.textContent=e.message);
+  return el('details',{className:'person',open:isNew},el('summary',{},isNew?'+ Add a person':m.email+(m.super?' · superadmin':m.view_only?' · view only':m.campuses.length?' · '+m.campuses.join(', '):' · no campus')),
+   isNew?mail:null,el('div',{className:'checks'},...places.map(x=>x[2])),el('div',{className:'checks'},adminL,supL,viewL),
+   el('div',{className:'row'},el('button',{textContent:'Save person',onclick:()=>run(()=>PB.members.save({p_email:isNew?mail.value:m.email,p_campuses:places.filter(x=>x[1].checked).map(x=>x[0]),p_admin:admin.checked,p_super:sup.checked,p_view:view.checked}))}),
+    !isNew&&m.email!==PB.account.email&&el('button',{textContent:'Remove access',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Sure?';return}run(()=>PB.members.remove(m.email))}})))};
+ const load=()=>PB.members.list().then(all=>{const fresh=person({campuses:[],email:''});fresh.open=false;list.replaceChildren(...all.map(person),fresh)}).catch(e=>status.textContent=e.message);
+ load();
+ return card('People',el('p',{className:'note'},'A new person also needs a login: Supabase > Authentication > Users > Add user, with the same email.'),list,status)}
+
+
+;
+
 const go=n=>{tab=n;render()};
 // add campuses, venues and events here as their patch is loaded
 const TREE={'West Des Moines':{'Worship Center':['Christmas 2026'],Chapel:[],Bridge:[],'The Well':[]},Ankeny:{},Waukee:{},'Hope+Elim':{},Grimes:{},'Iowa City':{},Ames:{}};
 // the default campus or venue is remembered on this device
 const HOMEKEY='patchbook:default';let usual={};try{usual=JSON.parse(localStorage.getItem(HOMEKEY))||{}}catch{}
-function setUsual(campus,venue){const same=usual.campus===campus&&usual.venue===venue;usual=same?{}:{campus,venue};try{localStorage.setItem(HOMEKEY,JSON.stringify(usual))}catch{}render()}
+function setUsual(campus,venue){const same=usual.campus===campus&&usual.venue===venue;usual=same?{}:{campus,venue};window.PB?PB.account.saveDefault(usual).catch(e=>console.warn(e)):null;render()}
 function star(campus,venue){const on=usual.campus===campus&&usual.venue===venue;
  return el('button',{className:'star',textContent:on?'★ Default':'☆',title:on?'Stop using as default':'Make default',ariaLabel:`${on?'Default':'Make default'}: ${venue||campus}`,ariaPressed:String(on),onclick:()=>setUsual(campus,venue)})}
 const first=(list,name)=>list.sort((a,b)=>(b[0]===name)-(a[0]===name));
@@ -731,13 +788,13 @@ if(EVENTS.length){for(const venues of Object.values(TREE))for(const k in venues)
 if(NOW){$('event').querySelector('b').textContent=NOW.name+' ▾';$('event').querySelector('span').textContent=`${NOW.campus==='West Des Moines'?'WDM':NOW.campus} · ${NOW.venue}`}
 // straight to the patch after switching to it, or when it is in your default venue
 let justOpened=false;try{justOpened=!!sessionStorage.getItem('patchbook:go');sessionStorage.removeItem('patchbook:go')}catch{}
-if(justOpened||NOW&&usual.campus===NOW.campus&&usual.venue===NOW.venue)tab='Home';
+if(justOpened||NOW&&(usual.event===NOW.id||usual.campus===NOW.campus&&usual.venue===NOW.venue))tab='Home';
 let adding=false;
 const openPatch=e=>e.id===NOW?.id?go('Home'):PB.open(e.id).catch(x=>alert(x.message));
 let excel;const loadExcel=()=>excel||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/exceljs.min.js';s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{excel=null;no(new Error('Could not load the spreadsheet reader.'))};document.head.append(s)});
 const newBoxes=()=>[[1,1],[33,9]].map(([start,ostart],i)=>({name:'SB-'+(i+1),src:'jacks',start,size:32,osrc:'mon',ostart,osize:8,edit:{},oedit:{}}));
 function newPatchForm(){const status=el('p',{className:'note',role:'status'});
- const campus=el('select',{id:'npcampus',ariaLabel:'Campus',onchange:()=>venues()},...Object.keys(TREE).map(c=>el('option',{value:c,textContent:c,selected:c===(NOW?.campus||'')})));
+ const campus=el('select',{id:'npcampus',ariaLabel:'Campus',onchange:()=>venues()},...Object.keys(TREE).filter(c=>PB.canEditCampus(c)).map(c=>el('option',{value:c,textContent:c,selected:c===(NOW?.campus||'')})));
  const list=el('datalist',{id:'npvenues'}),venue=el('input',{id:'npvenue',placeholder:'Venue',ariaLabel:'Venue',value:NOW?.venue||''});venue.setAttribute('list','npvenues');
  const venues=()=>list.replaceChildren(...Object.keys(TREE[campus.value]||{}).map(v=>el('option',{value:v})));venues();
  const name=el('input',{id:'npname',placeholder:'Name, e.g. Christmas 2027',ariaLabel:'Patch name'});
@@ -762,10 +819,10 @@ async function exportBook(button){const label=button.textContent;button.disabled
   document.body.append(a);a.click();a.remove();button.textContent=label}
  catch(e){button.textContent='Export failed: '+e.message}button.disabled=false}
 function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'note'},'Choose a campus, venue and event. ☆ makes a campus or venue your default on this device.'),
- window.PB?.isAdmin&&PB.canAdd&&el('div',{className:'row'},el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}})),adding&&newPatchForm(),
+ window.PB&&el('div',{className:'row'},PB.isAdmin&&PB.canAdd&&el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}}),el('button',{textContent:'Settings',onclick:()=>go('Settings')})),adding&&newPatchForm(),
  el('div',{className:'campuses'},...first(Object.entries(TREE),usual.campus).map(([campus,venues])=>el('section',{className:'card'},el('h2',{},campus,star(campus)),
   ...first(Object.entries(venues),usual.campus===campus?usual.venue:null).map(([venue,events])=>el('div',{},el('h3',{},venue,star(campus,venue)),el('div',{className:'events'},...events.map(e=>typeof e==='string'?el('button',{onclick:()=>go('Home')},e):el('div',{className:'ev'},el('button',{textContent:e.name,onclick:()=>openPatch(e)}),
-    window.PB?.isAdmin&&PB.canAdd&&e.id!==NOW.id&&el('button',{className:'star',textContent:'Remove',ariaLabel:'Remove '+e.name,onclick:x=>{if(!x.target.dataset.sure){x.target.dataset.sure=1;x.target.textContent='Sure?';return}
+    window.PB?.isAdmin&&PB.canAdd&&PB.canEditCampus(e.campus)&&e.id!==NOW.id&&el('button',{className:'star',textContent:'Remove',ariaLabel:'Remove '+e.name,onclick:x=>{if(!x.target.dataset.sure){x.target.dataset.sure=1;x.target.textContent='Sure?';return}
      PB.hide(e.id).then(()=>location.reload()).catch(y=>alert(y.message))}}))),!events.length&&el('div',{className:'note'},'No patch added yet')))),
   !Object.keys(venues).length&&el('div',{className:'note'},'No patch added yet'))))))}
 function homeView(v){
