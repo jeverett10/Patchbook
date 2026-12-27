@@ -96,15 +96,6 @@ window.PB.hide=async id=>{must(await db.from('events').update({hidden:true}).mat
 window.PB.history=async()=>{const history=must(await db.from('history').select('*').eq('event',EVENT).order('n',{ascending:false}).limit(500));
  const items=must(await db.from('items').select('*').eq('event',EVENT).order('pos'));
  return{history,items,names:must(await db.rpc('member_names'))}};
-// show files live in private storage; the files table says what each one is
-const bucket=()=>db.storage.from('showfiles');
-window.PB.files={
- async list(){return must(await db.from('files').select('*').eq('event',EVENT).order('uploaded_at',{ascending:false}))},
- async upload(file,note){const path=`${EVENT}/${Date.now()}-${file.name.replace(/[^A-Za-z0-9._-]+/g,'_')}`;
-  must(await bucket().upload(path,file));
-  must(await db.from('files').insert({path,event:EVENT,name:file.name,note,size:file.size}))},
- async download(f){location.assign(must(await bucket().createSignedUrl(f.path,60,{download:f.name})).signedUrl)},
- async remove(f){must(await bucket().remove([f.path]));must(await db.from('files').delete().match({path:f.path}))}};
 function show(html){gate.hidden=false;for(const id of['signin','importer','signout'])$(id).hidden=id!==html;$('viewform').hidden=html!=='signin'}
 async function load(){
  const{data:{session}}=await db.auth.getSession();

@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.39] - 2026-12-27
+## [0.1.40] - 2026-12-27
 
 ### Added
 
@@ -13,7 +13,14 @@
 - You can view every campus but only edit your own, unless you are an Admin.
 - Your default campus and venue now follow your account to other devices.
 - The Account menu in the sidebar moved to the Settings page.
+- The Special Music tab is now called Special Event.
+- Settings sits at the bottom of the sidebar.
+- The sidebar can be hidden and brought back.
 - The bottom of the sidebar now shows who is signed in, with a Sign out button.
+
+### Removed
+
+- The Show Files page.
 
 ## [0.1.36] - 2026-12-26
 

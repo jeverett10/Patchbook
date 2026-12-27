@@ -31,7 +31,7 @@ function newPatchForm(){const status=el('p',{className:'note',role:'status'});
  const venues=()=>list.replaceChildren(...Object.keys(TREE[campus.value]||{}).map(v=>el('option',{value:v})));venues();
  const name=el('input',{id:'npname',placeholder:'Name, e.g. Christmas 2027',ariaLabel:'Patch name'});
  const from=el('select',{id:'npfrom',ariaLabel:'Start from',onchange:()=>swap()},...EVENTS.map(e=>el('option',{value:e.id,textContent:`Copy ${e.name} (${e.venue}, ${e.campus})`,selected:e.id===NOW?.id})),el('option',{value:'',textContent:'Import a spreadsheet (.xlsx)'}));
- const file=el('input',{type:'file',id:'npfile',accept:'.xlsx',ariaLabel:'Spreadsheet'}),acts=el('input',{type:'checkbox',id:'npacts'}),actsRow=el('label',{},acts,' Bring over special music acts (dates cleared)');
+ const file=el('input',{type:'file',id:'npfile',accept:'.xlsx',ariaLabel:'Spreadsheet'}),acts=el('input',{type:'checkbox',id:'npacts'}),actsRow=el('label',{},acts,' Bring over special event acts (dates cleared)');
  const swap=()=>{file.hidden=!!from.value;actsRow.hidden=!from.value};swap();
  const make=el('button',{id:'npmake',textContent:'Create patch',onclick:async()=>{
   if(!venue.value.trim()||!name.value.trim()){status.textContent='Give it a venue and a name.';return}
@@ -51,7 +51,7 @@ async function exportBook(button){const label=button.textContent;button.disabled
   document.body.append(a);a.click();a.remove();button.textContent=label}
  catch(e){button.textContent='Export failed: '+e.message}button.disabled=false}
 function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'note'},'Choose a campus, venue and event. ☆ makes a campus or venue your default on this device.'),
- window.PB&&el('div',{className:'row'},PB.canMake&&PB.canAdd&&el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}}),el('button',{textContent:'Settings',onclick:()=>go('Settings')})),adding&&newPatchForm(),
+ window.PB&&el('div',{className:'row'},PB.canMake&&PB.canAdd&&el('button',{textContent:adding?'Cancel':'+ New patch',onclick:()=>{adding=!adding;render()}})),adding&&newPatchForm(),
  el('div',{className:'campuses'},...first(Object.entries(TREE),usual.campus).map(([campus,venues])=>el('section',{className:'card'},el('h2',{},campus,star(campus)),
   ...first(Object.entries(venues),usual.campus===campus?usual.venue:null).map(([venue,events])=>el('div',{},el('h3',{},venue,star(campus,venue)),el('div',{className:'events'},...events.map(e=>typeof e==='string'?el('button',{onclick:()=>go('Home')},e):el('div',{className:'ev'},el('button',{textContent:e.name,onclick:()=>openPatch(e)}),
     window.PB?.isAdmin&&PB.canAdd&&PB.canEditCampus(e.campus)&&e.id!==NOW.id&&el('button',{className:'star',textContent:'Remove',ariaLabel:'Remove '+e.name,onclick:x=>{if(!x.target.dataset.sure){x.target.dataset.sure=1;x.target.textContent='Sure?';return}
@@ -60,14 +60,14 @@ function startView(v){v.append(el('div',{className:'pick'},el('p',{className:'no
 function homeView(v){
  const find=el('input',{type:'search',id:'q',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',onkeydown:e=>{if(e.key==='Enter'&&find.value.trim()){q=find.value;go('Search')}}});
  const tiles=[['Sheets','The full patch, tab by tab'],['Devices','Consoles, devices and IO cages'],['Waves','Chains and inserts'],
-  ['Stage Box Labels','Edit and export printable labels'],['Special Music','Each act’s patch and rehearsal time'],['Check These',openIssues().length?openIssues().length+' conflicts and gaps to confirm':'All clear']];
+  ['Stage Box Labels','Edit and export printable labels'],['Special Music','Each act’s patch and rehearsal time','Special Event'],['Check These',openIssues().length?openIssues().length+' conflicts and gaps to confirm':'All clear']];
  const today=new Date();today.setHours(0,0,0,0);
  const year=+(NOW?.name.match(/20\d\d/)||[today.getFullYear()])[0],MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
  const soon=acts.map(a=>{const m=(a.rehearsal||'').match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d+),?\s+(\d+)(?::(\d\d))?\s*([ap])/i);if(!m||a.done)return;
    return{a,at:new Date(year,MONTHS.indexOf(m[1].toLowerCase()),+m[2],+m[3]%12+(m[5].toLowerCase()==='p'?12:0),+m[4]||0)}}).filter(x=>x&&x.at>=today).sort((x,y)=>x.at-y.at);
  v.append(el('div',{className:'home'},el('div',{className:'row'},find,el('button',{id:'export',textContent:'Export spreadsheet',onclick:e=>exportBook(e.currentTarget)})),
-  el('div',{className:'tiles'},...tiles.map(([n,d])=>el('button',{onclick:()=>go(n)},el('b',{},n),el('span',{},d)))),
-  soon.length>0&&el('div',{className:'card'},el('h2',{},'Upcoming special music rehearsals'),
+  el('div',{className:'tiles'},...tiles.map(([n,d,label])=>el('button',{onclick:()=>go(n)},el('b',{},label||n),el('span',{},d)))),
+  soon.length>0&&el('div',{className:'card'},el('h2',{},'Upcoming rehearsals'),
    el('table',{},...soon.map(({a})=>el('tr',{},el('td',{},el('button',{textContent:a.name,onclick:()=>{opened.add(a);day='';go('Special Music')}})),el('td',{},a.rehearsal)))))))}
 $('brand').onclick=$('event').onclick=()=>nav('Start');
 </script>

@@ -18,7 +18,7 @@ Audio patch documentation by campus, venue and event. Served with GitHub Pages; 
 To remove someone, delete their `members` row.
 
 ## What syncs
-Special Music and Stage Box Labels. The patch sheets are read only for now. Column order is per browser.
+Special Event and Stage Box Labels. The patch sheets are read only for now. Column order is per browser.
 Earlier versions of every edit are kept in the `history` table.
 
 ## Changing the app
