@@ -357,7 +357,7 @@ function describeMeta(id,before,after){const[,type,key]=id.split('|');
   if(!before)return`${what}: added`;
   if(after?.removed)return before.removed?'':`${what}: removed`;
   if(before.removed)return`${what}: restored`;
-  return JSON.stringify([before.name,before.note,before.steps])===JSON.stringify([after?.name,after?.note,after?.steps])?'':`${what}: edited`}
+  const drawn=o=>JSON.stringify([o?.name,o?.note,o?.steps,o?.nodes,o?.links]);return drawn(before)===drawn(after)?'':`${what}: edited`}
  const what=`${type==='sheet'?'Sheet':'Device'} ${after?.name||before?.name||SHORT[key]||key}`;
  if(after?.removed&&!before?.removed)return`${what}: removed`;
  if(before?.removed&&!after?.removed)return`${what}: restored`;
@@ -477,7 +477,7 @@ function subItems(n){
    const toggle=el('button',{className:'sub l2 group',textContent:`${open?'▾':'▸'} ${cagesTitle(id)}`,ariaExpanded:String(open),onclick:()=>{open?openCages.delete(id):openCages.add(id);chrome()}});
    return[parent(id),item('local:'+id,2,'Local IO'),...own.length?[toggle]:[],...open?own.map(c=>item(c.id,3,cageName(c))):[]]};
   return[...deviceIds().flatMap(id=>CAGED.includes(id)?device(id):[item(id,1)]),parent('waves'),...openDevice==='waves'?MGOS.map(m=>item('mgo:'+m,2,'MGO '+m)):[]]}
- if(n==='Signal Flow')return liveFlows().map((f,i)=>subButton(f.name||'Unnamed chain',false,()=>jump('.flows>.card',i)));
+ if(n==='Signal Flow')return liveFlows().map((f,i)=>subButton(f.name||'Unnamed diagram',false,()=>jump('.flows>.card',i)));
  if(n==='Stage Box Labels')return boxes.map((b,i)=>subButton(b.name,false,()=>jump('.boxes>.card',i)));
  if(n==='Special Music')return acts.map(a=>subButton(a.name||'New act',false,()=>{day='';opened.add(a);render();jump('.acts>details',acts.indexOf(a))}));
  return[]}

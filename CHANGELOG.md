@@ -1,9 +1,9 @@
 # Changelog
 
-## [0.1.48] - 2026-12-27
+## [0.1.49] - 2026-12-27
 
 ### Added
-- A new Signal Flow page shows each path from desk to desk, step by step, including Waves inserts and what carries it between desks.
+- A new Signal Flow page for drawing signal paths: move boxes around, connect them with labelled lines, and add notes to explain what's happening.
 
 - Sheets and devices can be renamed, removed, restored and added.
 - Click a column heading to sort sheets, device lists and the Waves patch.
