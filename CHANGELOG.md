@@ -1,9 +1,11 @@
 # Changelog
 
-## [0.1.45] - 2026-12-27
+## [0.1.47] - 2026-12-27
 
 ### Added
 
+- Sheets and devices can be renamed, removed, restored and added.
+- Click a column heading to sort sheets, device lists and the Waves patch.
 - A new patch can start as a blank 32x32 I/O page, as well as from a spreadsheet or a copy.
 - A Remove all button on the Special Event page.
 - A Settings page for your username, email, password, default campus, venue and patch, light or dark theme, and signing out.

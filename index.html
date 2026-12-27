@@ -46,6 +46,7 @@ button{cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-col
 #shade{display:none}.drawer #shade{display:block}
 #pagehead{display:flex;gap:10px;align-items:center;margin-bottom:10px;min-height:36px}#title{margin:0;font-size:19px}
 #allfind{margin-left:auto;width:220px;font-size:13px;padding:6px 10px}
+th.sorts,.head td.sorts{cursor:pointer;user-select:none}[aria-sort=ascending]::after{content:' ▲';font-size:9px}[aria-sort=descending]::after{content:' ▼';font-size:9px}
 #sidehead{display:flex;align-items:center;justify-content:space-between}#collapse{background:none;border:0;color:var(--mut);font-size:18px;padding:2px 8px}
 #topmark,#sheetpick,#bottom{display:none}#topmark{background:none;border:0;padding:0}#sheetpick{font-weight:700;min-width:0;max-width:100%}
 .start #tabs,.start #event,.start #allfind{display:none}
@@ -150,10 +151,12 @@ function derive(sheets){
   add('FOH','out','FOH SSL Output Patch',r,direct?direct[1].trim():c(5),[['Cage-port',c(7)],['Console output',c(6)],['Aux',c(4)],['Matrix',c(2)],['Stem',c(3)],['Dir out ch',c(0)],['Dry ch',c(1)],['Goes to',c(8)],['Other patch points',c(9)]],c(10))}
  for(const{r,c}of read('Master Control SSL Output Patch').filter(x=>x.r>=5))
   add('Broadcast','out','Master Control SSL Output Patch',r,c(5),[['Cage-port',c(7)],['Output type',c(6)],['Matrix',c(2)],['Aux',c(4)],['Other patch points',c(8)]],c(9));
- // the simple one-page patch: inputs on the left, outputs on the right
- for(const{r,c}of read('IO Patch').filter(x=>x.r>=2)){
-  add('I/O','in','IO Patch',r,c(1),[['Input',c(0)],['Mic',c(2)]],c(3));
-  add('I/O','out','IO Patch',r,c(5),[['Output',c(4)],['Goes to',c(6)]],c(7))}
+ // one-page patches: inputs on the left, outputs on the right. Known by their headings, whatever they are called
+ for(const s of sheets){if(!s.rows.length||s.rows[0][1].map(x=>String(x[0]).trim()).join('|')!=='In|Name|Mic|Notes|Out|Name|Destination|Notes')continue;
+  const con=s.name==='IO Patch'?'I/O':s.name;
+  for(const{r,c}of read(s.name).filter(x=>x.r>=2)){
+   add(con,'in',s.name,r,c(1),[['Input',c(0)],['Mic',c(2)]],c(3));
+   add(con,'out',s.name,r,c(5),[['Output',c(4)],['Goes to',c(6)]],c(7))}}
  for(const{r,c}of read('NetIO Dante Input Patch').filter(x=>x.r>=3))
   if(c(3))add('NetIO Dante','in','NetIO Dante Input Patch',r,c(3),[['NetIO input',c(0)],['From',c(1)],['Their output',c(2)]]);
  for(const{r,c}of read('Special Event Mon Inputs').filter(x=>x.r>=3))
@@ -182,7 +185,7 @@ function derive(sheets){
 ;
 
 const SHEETDATA=JSON.parse(document.getElementById('sheets').textContent),D=derive(SHEETDATA),$=i=>document.getElementById(i);
-const full=c=>c==='FOH'?'Front Of House':c;
+const full=c=>metaOf('dev',c)?.name||metaOf('sheet',c)?.name||(c==='FOH'?'Front Of House':c);
 const el=(t,a={},...k)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 const get=(e,k)=>(e.f.find(x=>x[0]===k)||[])[1]||'';
 const ISSUES=JSON.parse($('issues').textContent).map(x=>{const m=x.m;return[x.t,x.d,m&&(m.name?e=>e.name===m.name:e=>e.con===m.con&&e.dir===m.dir&&get(e,m.field)===m.value)]});
@@ -232,14 +235,32 @@ function columnMenu(order,head,hidden){const menu=$('colmenu');if(!menu)return;
  menu.replaceChildren(...order.map(c=>el('label',{},el('input',{type:'checkbox',checked:!hidden.has(c),disabled:!hidden.has(c)&&hidden.size===order.length-1,onchange:e=>{const s=new Set(hidden);e.target.checked?s.delete(c):s.add(c);setHidden(s)}}),head[c]||`Column ${c+1} (no heading)`)),
   el('button',{textContent:'Show all columns',onclick:()=>setHidden(new Set())}))}
 document.addEventListener('pointerdown',e=>{const d=document.getElementById('cols');if(d?.open&&!d.contains(e.target))d.open=false});
-function drag(d,k,order,shown){d.dataset.k=k;d.tabIndex=0;d.title='Drag to move this column (or use arrow keys)';
+// click a heading to sort by that column: up, down, then back to the sheet's own order
+const sorts={};
+// what a cell says, leaving out its menus and buttons; a cell that is only a menu says what is picked
+function cellText(td){const c=td.cloneNode(true);c.querySelectorAll('select,button').forEach(x=>x.remove());
+ return c.textContent.replace(/^—$/,'').trim()||td.querySelector('select:not(.addplugin)')?.value||''}
+function sortable(table,key){const head=table.rows[0],all=[...table.rows].slice(1);
+ const apply=()=>{const s=sorts[key];[...head.cells].forEach((h,i)=>{h.ariaSort=s&&s.col===(h.dataset.k??String(i))?(s.dir>0?'ascending':'descending'):null});
+  const i=s?[...head.cells].findIndex((h,i)=>(h.dataset.k??String(i))===s.col):-1;
+  // section headings mean nothing once sorted, and blanks always go last
+  for(const r of all)r.hidden=i>=0&&r.classList.contains('sec');
+  const rows=i<0?all:[...all].sort((a,b)=>{const x=cellText(a.cells[i]||a.cells[0]),y=cellText(b.cells[i]||b.cells[0]);return!x||!y?!x-!y:s.dir*x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'})});
+  for(const r of rows)r.parentNode.append(r)};
+ [...head.cells].forEach((h,i)=>{if(!h.textContent.trim())return;const col=h.dataset.k??String(i);
+  h.classList.add('sorts');h.tabIndex=0;
+  h.sortBy=()=>{const s=sorts[key];if(s?.col!==col)sorts[key]={col,dir:1};else if(s.dir>0)s.dir=-1;else delete sorts[key];apply()};
+  h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.sortBy()}});
+  if(h.tagName==='TH')h.onclick=h.sortBy});
+ apply()}
+function drag(d,k,order,shown){d.dataset.k=k;d.tabIndex=0;d.title='Click to sort, drag to move (or use arrow keys)';
  d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();const to=shown[shown.indexOf(k)+s];if(to===undefined)return;move(order,k,to);$('sheet').querySelector(`.head [data-k="${to}"]`)?.focus()}};
  let over=null,x0=0,moved=false;const clear=()=>{over?.classList.remove('drop');over=null;d.classList.remove('drag')};
  d.onpointerdown=e=>{if(e.button)return;x0=e.clientX;moved=false;d.setPointerCapture(e.pointerId);d.classList.add('drag')};
  d.onpointermove=e=>{if(!d.hasPointerCapture(e.pointerId))return;moved||=Math.abs(e.clientX-x0)>6;if(!moved)return;
   const b=$('sheet'),r=b.getBoundingClientRect();if(e.clientX>r.right-40)b.scrollLeft+=16;else if(e.clientX<r.left+40)b.scrollLeft-=16;
   const h=document.elementFromPoint(e.clientX,e.clientY)?.closest('.head td');over?.classList.remove('drop');over=h&&h!==d?h:null;over?.classList.add('drop')};
- d.onpointerup=()=>{const to=over?+over.dataset.k:null;clear();if(moved&&to!==null)move(order,k,to)};d.onpointercancel=clear}
+ d.onpointerup=()=>{const to=over?+over.dataset.k:null;clear();if(moved&&to!==null)move(order,k,to);else if(!moved)d.sortBy?.()};d.onpointercancel=clear}
 function sheet(){const words=sq.toLowerCase().split(/\s+/).filter(Boolean),t=el('table');let first,open=0;
  const rows=S[si].rows,fixed=['StageBox Labels','Waves Routing'].includes(S[si].name);
  const width=rows[0][1].reduce((a,c)=>a+c[3],0);
@@ -255,6 +276,7 @@ function sheet(){const words=sq.toLowerCase().split(/\s+/).filter(Boolean),t=el(
   const banner=title&&i>0&&!filled.some(x=>/^(signal )?name$/i.test(x[1]));
   const tr=el('tr',{className:hit?'hit':''},...(banner?[el('td',{colSpan:vis.length},el('span',{},filled.map(x=>x[1]).join(' · ')))]:vis.map(c=>{const d=paint(el('td',{},flat[c][0]),flat[c]);if(editing&&i>0)editable(d,flat[c]);return d})));
   if(i===0){tr.className+=' head';[...tr.children].forEach((d,k)=>drag(d,shown[k],order,shown))}else if(title)tr.className+=' sec';if(hit)first??=tr;t.append(tr)});
+ if(t.rows.length&&!fixed)sortable(t,'sheet:'+S[si].name);
  $('sheet').replaceChildren(t);columnMenu(order,Object.fromEntries(hd),hidden);$('count').textContent=[!fixed&&`${open} open row(s)`,words.length&&`${t.querySelectorAll('tr.hit').length} matching`].filter(Boolean).join(' · ');
  $('show').hidden=fixed;
  if(first){const b=$('sheet');b.scrollTop+=first.getBoundingClientRect().top-b.getBoundingClientRect().top-60}}
@@ -276,14 +298,14 @@ function socketOf(text){const t=text.trim();let m;
  if(m=t.match(/^Analog\s*(.*)$/i))return{cage:'Analog',socket:m[1]};
  if(m=t.match(/^([A-C]\d?|\d)(?:\s*-\s*|\s+|$)(.*)$/))return{cage:m[1],socket:m[2]};
  return null}
-// a simple patch is one I/O page, so it has no consoles to list
-const SIMPLE=SHEETDATA.some(s=>s.name==='IO Patch');
 const CAGED=['FOH','Broadcast','Special event monitors'],MGOS=['1-1','1-2','2-1','2-2'];
-const devName=c=>c==='Special event monitors'?'Monitors':c==='Amp room AES3'?'Amp Room AES3':c==='waves'?'Waves':full(c);
+const devName=c=>metaOf('dev',c)?.name?metaOf('dev',c).name:c==='Special event monitors'?'Monitors':c==='Amp room AES3'?'Amp Room AES3':c==='waves'?'Waves':full(c);
 const cagesTitle=c=>`${c==='Special event monitors'?'Monitor':devName(c)} IO Cages`;
 const openCages=new Set();let openDevice=''; // one console (or Waves) open in the sidebar at a time
 // the sheets only say local IO is on the desk: these are taken to be the desk's own ports, not cages
 const LOCAL=/^(A|B|AES|Analog)$/;
+const USUAL=[...CAGED,'NetIO Dante','Amp room AES3'];
+function deviceIds(){const have=new Set(D.entries.map(e=>e.con));return[...USUAL.filter(c=>have.has(c)),...[...have].filter(c=>!USUAL.includes(c))]}
 function ioList(){const all=cageList();return[...CAGED.map(con=>({id:'local:'+con,con,local:true,
   rows:all.filter(c=>c.con===con&&LOCAL.test(c.cage)).flatMap(c=>c.rows.map(x=>({...x,socket:/^(AES|Analog)$/.test(c.cage)?`${c.cage} ${x.socket}`.trim():`${c.cage}-${x.socket}`})))})),
  ...all.filter(c=>!LOCAL.test(c.cage))]}
@@ -408,13 +430,14 @@ function wavePatchView(v){checkPatch();const ro=window.PB?.viewOnly,eng=patchId!
  v.append(sourceTable(use),el('h2',{},'MGO channels'),channelMap(use))}
 function sourceTable(use){const ro=window.PB?.viewOnly,rows=rowsFor(patchId);
  const sure=(label,again,run)=>el('button',{textContent:label,onclick:e=>{if(e.target.dataset.sure)run();else{e.target.dataset.sure=1;e.target.textContent=again}}});
- return el('div',{id:'srcwrap'},el('div',{className:'sheet'},el('table',{className:'waves'},
+ const wrap=el('div',{id:'srcwrap'},el('div',{className:'sheet'},el('table',{className:'waves'},
   el('tr',{},...['Source','Console','Send (insert out)','Return','Plugins (in order)','Notes',''].map(t=>el('th',{},t))),
   ...rows.map(row=>{const r=route(patchId,row);return el('tr',{},textCell(row,'name','Source'),
    el('td',{},el('select',{ariaLabel:'Console',disabled:!!ro,onchange:e=>setCell(row,'console',e.target.value)},...['','FoH','Broadcast','Monitors'].map(c=>el('option',{value:c,textContent:c||'—',selected:c===value(patchId,row,'console')})))),
    slotCell(row,'send',use,r),slotCell(row,'ret',use,r),pluginCell(row),textCell(row,'notes','Notes'),
    el('td',{},!ro&&sure('Remove','Sure?',()=>{wput('row|'+row.id,{on:false});render()})))}))),
-  !rows.length&&el('p',{className:'note'},'Nothing patched yet. Use + Add source.'))}
+  !rows.length&&el('p',{className:'note'},'Nothing patched yet. Use + Add source.'));
+ sortable(wrap.querySelector('table'),'waves:'+patchId);return wrap}
 // ---- history and show files: fetched from the database when the page is open ---------------
 const ONLINE_PAGES=['History'];
 const clip=t=>{t=String(t??'');return t?`“${t.length>60?t.slice(0,60)+'…':t}”`:'blank'};
@@ -423,8 +446,14 @@ const WLABEL={name:'source',console:'console',send:'send',sendSt:'stereo send',r
 function changedFields(a,b,path=[],out=[]){
  if(a&&b&&typeof a==='object'&&typeof b==='object'){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))changedFields(a[k],b[k],[...path,k],out)}
  else if(a!==b&&!(a==null&&b===''))out.push([path,a,b]);return out}
+function describeMeta(id,before,after){const[,type,key]=id.split('|'),what=`${type==='sheet'?'Sheet':'Device'} ${after?.name||before?.name||SHORT[key]||key}`;
+ if(after?.removed&&!before?.removed)return`${what}: removed`;
+ if(before?.removed&&!after?.removed)return`${what}: restored`;
+ if(!before&&after?.custom)return`${what}: added`;
+ return(before?.name||'')===(after?.name||'')?'':`${what}: renamed from ${clip(before?.name||SHORT[key]||key)}`}
 function describeChange(h){const{kind,id,before,after}=h,said=list=>list.slice(0,4).join('; ')+(list.length>4?` and ${list.length-4} more`:'');
- if(kind==='cell'){const[sheet,row,col]=id.split('|'),a=before?.v??original.get(id),b=after?.v;return a===b?'':`${sheet} · ${String.fromCharCode(65+ +col)}${row}: ${clip(a)} → ${clip(b)}`}
+ if(id.startsWith('meta|'))return describeMeta(id,before,after);
+ if(kind==='cell'){const[sheet,row,col]=id.split('|'),a=before?.v??original.get(id),b=after?.v;return a===b?'':`${metaOf('sheet',sheet)?.name||sheet} · ${String.fromCharCode(65+ +col)}${row}: ${clip(a)} → ${clip(b)}`}
  if(kind==='ok')return before?.on===after?.on&&before?.note===after?.note?'':`Check These: ${after?.on?'allowed':'restored'} ${after?.key?.split('|')[0]}`;
  if(kind==='wave'){const[type,a1,a2,col]=id.split('|');
   if(type==='eng')return!before?`Added engineer ${after?.name}`:before.on&&!after?.on?`Removed engineer ${after?.name}`:'';
@@ -484,14 +513,40 @@ function cageTable(c){const box=$('tbl'),out=[];
   const list=c.rows.filter(x=>x.dir===dir&&(empty||x.e.name||x.e.note)).sort((a,b)=>a.socket.localeCompare(b.socket,undefined,{numeric:true}));if(!list.length)continue;
   const cols=[...new Set(list.flatMap(x=>x.e.f.map(f=>f[0])))].filter(k=>k!=='Cage-socket'&&k!=='Cage-port');
   out.push(el('h2',{},title),el('table',{},el('tr',{},...['Socket','Signal',...cols,'Notes'].map(t=>el('th',{},t))),...list.map(x=>el('tr',{},el('td',{},x.socket||'—'),el('td',{},(label(x.e)||'—')+(x.extra?' (second patch)':'')),...cols.map(k=>el('td',{},get(x.e,k))),el('td',{},x.e.note)))))}
+ out.filter(x=>x.tagName==='TABLE').forEach((t,i)=>sortable(t,`cage:${c.id}:${i}`));
  box.replaceChildren(...out.length?out:[el('p',{className:'note'},c.local&&!c.rows.length?`No local IO recorded for ${devName(c.con)} yet.`:'Nothing is named here. Tick Show unused ports to see every socket.')])}
 function table(){const box=$('tbl');const list=D.entries.filter(e=>e.con===con&&e.dir===dir&&(empty||e.name||e.note));
  const cols=[...new Set(list.flatMap(e=>e.f.map(x=>x[0])))];
- box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))))}
+ box.replaceChildren(el('table',{},el('tr',{},...['Name',...cols,'Notes'].map(c=>el('th',{},c))),...list.map(e=>el('tr',{},el('td',{},e.name||'—'),...cols.map(c=>el('td',{},get(e,c))),el('td',{},e.note)))));sortable(box.firstChild,`dev:${con}:${dir}`)}
+// rename, remove, add and bring back sheets and devices
+let managing=null; // 'add' or 'rename'
+function manageBar(kind,id){if(window.PB?.viewOnly)return el('span');
+ const sheet=kind==='sheet',type=sheet?'sheet':'dev';
+ // the Waves page is part of every patch; a device that is an added page is renamed with its sheet
+ const fixed=!id||id==='Waves Routing'||id==='waves',target=!sheet&&SHEETDATA.some(s=>s.name===id)?'sheet':type;
+ const name=fixed?'':sheet?sheetTitle(id):devName(id);
+ const lastOne=sheet&&S.filter(s=>s.name!=='Waves Routing').length<2;
+ const gone=waveItems.filter(m=>m.removed&&(m.key.startsWith(`meta|${type}|`)||!sheet&&m.custom));
+ const box=el('div'),done=()=>{managing=null;render()};
+ const goTo=key=>{if(sheet)si=Math.max(0,S.findIndex(s=>s.name===key));else con=key==='IO Patch'?'I/O':key};
+ box.append(el('div',{className:'row'},
+  !fixed&&el('button',{textContent:'Rename',onclick:()=>{managing=managing==='rename'?null:'rename';render()}}),
+  !fixed&&!lastOne&&el('button',{textContent:'Remove',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=`Click again to remove ${name}`;return}setMeta(target,id,{removed:true});done()}}),
+  el('button',{textContent:sheet?'+ Add sheet':'+ Add device',onclick:()=>{managing=managing==='add'?null:'add';render()}}),
+  gone.length>0&&el('select',{ariaLabel:'Bring back a removed one',onchange:e=>{const[,t,key]=e.target.value.split('|');setMeta(t,key,{removed:false});goTo(key);done()}},
+   el('option',{value:'',textContent:`Restore removed (${gone.length})`}),...gone.map(m=>{const[,t,key]=m.key.split('|');return el('option',{value:m.key,textContent:t==='sheet'?sheetTitle(key):devName(key)})}))));
+ const form=(label,fields,run)=>el('form',{className:'row',onsubmit:e=>{e.preventDefault();run();done()}},...fields,el('button',{textContent:label}),el('button',{type:'button',textContent:'Cancel',onclick:done}));
+ const text=(value,label)=>el('input',{value,placeholder:label,ariaLabel:label,required:true,maxLength:28});
+ const count=(label)=>el('input',{type:'number',min:0,max:128,value:32,ariaLabel:label,style:'width:80px'});
+ if(managing==='rename'&&!fixed){const n=text(name,'New name');box.append(form('Save name',[n],()=>{if(n.value.trim())setMeta(target,id,{name:n.value.trim()})}))}
+ if(managing==='add'){const n=text('','Name, e.g. Rio 3224'),ins=count('Number of inputs'),outs=count('Number of outputs');
+  box.append(form('Add',[n,el('label',{},'Inputs ',ins),el('label',{},'Outputs ',outs)],()=>{const a=Math.min(128,Math.max(0,+ins.value|0)),b=Math.min(128,Math.max(0,+outs.value|0));
+   if(n.value.trim()&&a+b)goTo(addPage(n.value.trim(),a,b))}))}
+ return box}
 const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Settings'];
 const ICONS={Home:'M3 11l9-7 9 7M5 10v10h14V10',Sheets:'M4 4h16v16H4zM4 10h16M10 4v16',Devices:'M3 5h18v11H3zM8 20h8M12 16v4',Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',More:'M5 12h.01M12 12h.01M19 12h.01'};
 const drawer=on=>document.body.classList.toggle('drawer',on);
-const nav=(n,i)=>{tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
+const nav=(n,i)=>{managing=null;tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
 const pageName=n=>n==='Check These'?`${n} (${openIssues().length})`:n==='Special Music'?'Special Event':n;
 function bottomButton(n){const b=el('button',{ariaPressed:String(n===tab),onclick:()=>n==='More'?drawer(true):nav(n)});
  b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${ICONS[n]}"/></svg>${n}`;return b}
@@ -499,7 +554,7 @@ function bottomButton(n){const b=el('button',{ariaPressed:String(n===tab),onclic
 const jump=(selector,i)=>{drawer(false);const c=document.querySelectorAll(selector)[i];if(c){c.scrollIntoView({block:'start'});if(innerWidth<=800)scrollBy(0,-8)}};
 const subButton=(textContent,on,onclick)=>el('button',{className:'sub',textContent,ariaPressed:String(!!on),onclick});
 function subItems(n){
- if(n==='Sheets')return S.flatMap((x,i)=>{if(x.name!=='Waves Routing')return[subButton(SHORT[x.name]||x.name,i===si,()=>nav(n,i))];
+ if(n==='Sheets')return S.flatMap((x,i)=>{if(x.name!=='Waves Routing')return[subButton(sheetTitle(x.name),i===si,()=>nav(n,i))];
   const parent=subButton(`${wavesOpen?'▾':'▸'} Waves`,i===si,()=>{wavesOpen=!(wavesOpen&&i===si);si=i;render()});parent.ariaExpanded=String(wavesOpen);
   return[parent,...wavesOpen?['std',...engineers().map(e=>e.id)].map(id=>{const b=subButton(patchName(id),i===si&&patchId===id,()=>{patchId=id;nav(n,i)});b.classList.add('l2');return b}):[]]});
  if(n==='Devices'){const cages=ioList(),show=id=>{if(D.entries.some(x=>x.con===id)&&!D.entries.some(x=>x.con===id&&x.dir===dir))dir=dir==='in'?'out':'in'};
@@ -509,12 +564,12 @@ function subItems(n){
   const device=id=>{if(openDevice!==id)return[parent(id)];const own=cages.filter(c=>c.con===id&&!c.local),open=openCages.has(id);
    const toggle=el('button',{className:'sub l2 group',textContent:`${open?'▾':'▸'} ${cagesTitle(id)}`,ariaExpanded:String(open),onclick:()=>{open?openCages.delete(id):openCages.add(id);chrome()}});
    return[parent(id),item('local:'+id,2,'Local IO'),...own.length?[toggle]:[],...open?own.map(c=>item(c.id,3,cageName(c))):[]]};
-  return[...SIMPLE?[item('I/O',1)]:[...CAGED.flatMap(device),item('NetIO Dante',1),item('Amp room AES3',1)],parent('waves'),...openDevice==='waves'?MGOS.map(m=>item('mgo:'+m,2,'MGO '+m)):[]]}
+  return[...deviceIds().flatMap(id=>CAGED.includes(id)?device(id):[item(id,1)]),parent('waves'),...openDevice==='waves'?MGOS.map(m=>item('mgo:'+m,2,'MGO '+m)):[]]}
  if(n==='Stage Box Labels')return boxes.map((b,i)=>subButton(b.name,false,()=>jump('.boxes>.card',i)));
  if(n==='Special Music')return acts.map(a=>subButton(a.name||'New act',false,()=>{day='';opened.add(a);render();jump('.acts>details',acts.indexOf(a))}));
  return[]}
 function chrome(){$('shell').hidden=false;document.body.classList.toggle('start',tab==='Start');document.body.classList.toggle('sheets',tab==='Sheets');
- const sheetName=i=>SHORT[S[i].name]||S[i].name;
+ const sheetName=i=>sheetTitle(S[i].name);
  // only the page you are on lists what's inside it
  $('tabs').replaceChildren(...PAGES.filter(n=>n==='Settings'?false:!ONLINE_PAGES.includes(n)||window.PB&&!PB.viewer).flatMap(n=>[el('button',{textContent:pageName(n),ariaPressed:String(n===tab),onclick:()=>nav(n)}),...n===tab?subItems(n):[]]));
  const set=$('setnav');if(set){set.onclick=()=>nav('Settings');set.ariaPressed=String(tab==='Settings')}
@@ -540,17 +595,17 @@ function render(){window.refreshCells?.();if(tab==='Waves'){tab='Devices';con='w
  else if(tab==='Stage Box Labels')labelsView(v);
  else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
  else if(tab==='Sheets'&&S[si].name==='Waves Routing')wavePatchView(v);
- else if(tab==='Sheets'){v.append(el('div',{className:'row',id:'tools'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),!window.PB?.viewOnly&&el('button',{textContent:editing?'✓ Done editing':'Edit cells',ariaPressed:String(editing),onclick:()=>{editing=!editing;render()}}),el('details',{id:'cols',open:colsOpen,ontoggle:e=>colsOpen=e.target.open},el('summary',{id:'colsum'},'Columns'),el('div',{id:'colmenu'})),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];delete hiddenCols[si];try{localStorage.removeItem(key());localStorage.removeItem(hiddenKey())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
- else if(tab==='Devices'){const cages=ioList(),other=con==='waves'||con.startsWith('mgo:');let cage=cages.find(c=>c.id===con);if(!cage&&!other&&!D.entries.some(x=>x.con===con))con=SIMPLE?'I/O':'FOH';
+ else if(tab==='Sheets'){v.append(manageBar('sheet',S[si].name));v.append(el('div',{className:'row',id:'tools'},el('input',{type:'search',placeholder:'Find in this tab',ariaLabel:'Find in this tab',value:sq,oninput:e=>{sq=e.target.value;sheet()}}),el('select',{id:'show',ariaLabel:'Which rows to show',onchange:e=>{show=e.target.value;sheet()}},...[['used','Hide unused'],['all','Show all'],['open','Only unused']].map(([value,textContent])=>el('option',{value,textContent,selected:value===show}))),!window.PB?.viewOnly&&el('button',{textContent:editing?'✓ Done editing':'Edit cells',ariaPressed:String(editing),onclick:()=>{editing=!editing;render()}}),el('details',{id:'cols',open:colsOpen,ontoggle:e=>colsOpen=e.target.open},el('summary',{id:'colsum'},'Columns'),el('div',{id:'colmenu'})),el('button',{textContent:'Reset columns',onclick:()=>{delete saved[si];delete hiddenCols[si];try{localStorage.removeItem(key());localStorage.removeItem(hiddenKey())}catch{}sheet()}}),el('span',{id:'count',className:'note'})),el('div',{id:'sheet',className:'sheet'}));if(S[si].notes.length)v.insertBefore(el('details',{className:'card note'},el('summary',{},'Sheet notes'),...S[si].notes.map(t=>/^Cage Notes:.*\d:/.test(t)?el('div',{},el('div',{},'Cage notes'),...t.replace(/^Cage Notes:\s*(Blacklight)?\s*/,'').split(/\s+(?=(?:\d(?:-\d)?|C1|F\/X):)/).map(x=>el('span',{className:'chip'},x))):el('div',{},t.replace('Console (Assuming Template)','Console numbering assumes the template.')))),$('sheet'));sheet()}
+ else if(tab==='Devices'){const cages=ioList(),other=con==='waves'||con.startsWith('mgo:');let cage=cages.find(c=>c.id===con);if(!cage&&!other&&!D.entries.some(x=>x.con===con))con=deviceIds()[0]||'waves';
   const option=(value,textContent=devName(value))=>el('option',{value,textContent,selected:value===con});
   const s=el('select',{ariaLabel:'Console, device or IO cage',onchange:e=>{con=e.target.value;if(D.entries.some(x=>x.con===con)&&!D.entries.some(x=>x.con===con&&x.dir===dir))dir=dir==='in'?'out':'in';render()}},
-   el('optgroup',{label:'Devices'},...[...SIMPLE?['I/O']:[...CAGED,'NetIO Dante','Amp room AES3'],'waves'].map(c=>option(c)),...MGOS.map(m=>option('mgo:'+m,'MGO '+m))),
-   ...(SIMPLE?[]:CAGED).map(k=>el('optgroup',{label:cagesTitle(k)},...cages.filter(c=>c.con===k).map(c=>option(c.id,`${devName(k)} ${c.local?'Local IO':cageName(c)}`)))));
-  if(other){v.append(el('div',{className:'row'},s));
+   el('optgroup',{label:'Devices'},...[...deviceIds(),'waves'].map(c=>option(c)),...MGOS.map(m=>option('mgo:'+m,'MGO '+m))),
+   ...CAGED.filter(k=>deviceIds().includes(k)).map(k=>el('optgroup',{label:cagesTitle(k)},...cages.filter(c=>c.con===k).map(c=>option(c.id,`${devName(k)} ${c.local?'Local IO':cageName(c)}`)))));
+  if(other){v.append(el('div',{className:'row'},s),manageBar('device',null));
    if(con==='waves'){checkPatch();v.append(el('div',{className:'row'},patchPick('devpatch')),...rowsFor(patchId).map(row=>waveCard(patchId,row)))}
    else mgoView(v,con.slice(4));return}
   const unused=el('label',{},el('input',{type:'checkbox',checked:empty,onchange:e=>{empty=e.target.checked;cage?cageTable(cage):table()}}),' Show unused ports');
-  v.append(el('div',{className:'row'},s,...cage?[]:['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),unused),el('div',{id:'tbl',className:'card scroll'}));cage?cageTable(cage):table()}
+  v.append(el('div',{className:'row'},s,...cage?[]:['in','out'].filter(d=>D.entries.some(e=>e.con===con&&e.dir===d)).map(d=>el('button',{textContent:d==='in'?'Inputs':'Outputs',ariaPressed:String(d===dir),onclick:()=>{dir=d;render()}})),unused),manageBar('device',cage?null:con),el('div',{id:'tbl',className:'card scroll'}));cage?cageTable(cage):table()}
  else checkView(v)}
 
 ;
@@ -651,13 +706,29 @@ function musicView(v){const keep=()=>{if(window.PB)return PB.changed();try{local
 // Cell edits are saved on their own and laid over the imported sheets, so the original stays intact.
 const cells=window.PB?PB.start('cell'):[];
 const cellAt=new Map(),original=new Map(); // "sheet|row|column" -> cell, and its imported text
-for(const s of SHEETDATA){const covered=new Set();
+const keyOf=new Map();
+function indexSheet(s){const covered=new Set();
  for(const[r,line]of s.rows){let col=0;
   for(const cell of line){while(covered.has(r+':'+col))col++;const[,,,cs,rs]=cell,key=`${s.name}|${r}|${col}`;
-   cellAt.set(key,cell);original.set(key,cell[0]);
+   cellAt.set(key,cell);original.set(key,cell[0]);keyOf.set(cell,key);
    for(let i=1;i<rs;i++)for(let k=0;k<cs;k++)covered.add((r+i)+':'+(col+k));col+=cs}}}
-let applied='[]';
-const keyOf=new Map([...cellAt].map(([k,c])=>[c,k]));
+SHEETDATA.forEach(indexSheet);
+let applied='';
+// ---- sheets and devices people have renamed, removed or added ------------
+// saved alongside the Waves entries, under "meta|sheet|name" and "meta|dev|name"
+const metaOf=(type,id)=>waveItems.find(x=>x.key===`meta|${type}|${id}`);
+const sheetTitle=name=>metaOf('sheet',name)?.name||SHORT[name]||name;
+// one page of numbered inputs and outputs
+function ioSheet(name,ins,outs){const heads=['In','Name','Mic','Notes','Out','Name','Destination','Notes'],cell=(v,b)=>[String(v),'',b,1,1];
+ return{name,notes:[],rows:[[1,heads.map(t=>cell(t,1))],...Array.from({length:Math.max(ins,outs)},(_,i)=>[i+2,heads.map((t,c)=>cell(c===0&&i<ins||c===4&&i<outs?i+1:'',0))])]}}
+function arrange(){
+ for(const m of waveItems){const id=m.key.startsWith('meta|sheet|')&&m.custom&&m.key.slice(11);
+  if(id&&!SHEETDATA.some(s=>s.name===id)){const s=ioSheet(id,m.ins,m.outs);SHEETDATA.push(s);indexSheet(s)}}
+ S.splice(0,S.length,...SHEETDATA.filter(s=>s.name!=='StageBox Labels'&&s.rows.length&&!metaOf('sheet',s.name)?.removed));
+ if(si>=S.length)si=0}
+function addPage(name,ins,outs){const id='io-'+Math.random().toString(36).slice(2,8);
+ wput(`meta|sheet|${id}`,{name,custom:true,ins,outs,removed:false});refreshCells();return id}
+function setMeta(type,id,data){wput(`meta|${type}|${id}`,data);refreshCells()}
 // let a sheet cell be typed into: saves on leaving it, Enter finishes, Escape cancels
 function editable(td,cell){const key=keyOf.get(cell);if(!key)return;let before;
  td.setAttribute('contenteditable','plaintext-only');td.spellcheck=false;
@@ -666,10 +737,11 @@ function editable(td,cell){const key=keyOf.get(cell);if(!key)return;let before;
  td.onblur=()=>{const text=td.textContent.replace(/\n/g,' ').trim();if(text===before.trim())return;saveCell(key,text)}}
 function saveCell(key,text){const c=cells.find(x=>x.key===key);if(c)c.v=text;else cells.push({key,v:text});
  if(window.PB)PB.changed();refreshCells()}
-function refreshCells(){const now=JSON.stringify(cells);if(now===applied)return;applied=now;
+function refreshCells(){const now=JSON.stringify([cells,waveItems.filter(x=>x.key.startsWith('meta|'))]);if(now===applied)return;applied=now;arrange();
  for(const[key,cell]of cellAt)cell[0]=original.get(key);
  for(const{key,v}of cells){const cell=cellAt.get(key);if(cell)cell[0]=v}
- const fresh=derive(SHEETDATA);D.entries=fresh.entries;D.waves=fresh.waves;Object.assign(L,fresh.labels);regroup()}
+ const fresh=derive(SHEETDATA.filter(s=>!metaOf('sheet',s.name)?.removed));
+ D.entries=fresh.entries.filter(e=>!metaOf('dev',e.con)?.removed);D.waves=fresh.waves;Object.assign(L,fresh.labels);regroup()}
 // column counts from 0 (A = 0); row is the spreadsheet row number
 function cellEdit(sheet,row,column,text){const key=`${sheet}|${row}|${column}`;if(window.PB?.viewOnly||!cellAt.has(key))return false;
  saveCell(key,text);render();return true}
@@ -809,8 +881,7 @@ const openPatch=e=>e.id===NOW?.id?go('Home'):PB.open(e.id).catch(x=>alert(x.mess
 let excel;const loadExcel=()=>excel||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/exceljs.min.js';s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{excel=null;no(new Error('Could not load the spreadsheet reader.'))};document.head.append(s)});
 const newBoxes=()=>[[1,1],[33,9]].map(([start,ostart],i)=>({name:'SB-'+(i+1),src:'jacks',start,size:32,osrc:'mon',ostart,osize:8,edit:{},oedit:{}}));
 // an empty patch: one page with 32 inputs and 32 outputs
-function blankSheets(){const heads=['In','Name','Mic','Notes','Out','Name','Destination','Notes'],cell=(v,b)=>[String(v),'',b,1,1];
- return[{name:'IO Patch',notes:[],rows:[[1,heads.map(t=>cell(t,1))],...Array.from({length:32},(_,i)=>[i+2,heads.map((t,c)=>cell(c===0||c===4?i+1:'',0))])]}]}
+const blankSheets=()=>[ioSheet('IO Patch',32,32)];
 function newPatchForm(campus){const status=el('p',{className:'note',role:'status'});
  const venue=el('input',{id:'npvenue',placeholder:'Venue',ariaLabel:'Venue',value:adding});venue.setAttribute('list','npvenues');
  const list=el('datalist',{id:'npvenues'},...Object.keys(TREE[campus]||{}).map(v=>el('option',{value:v})));
@@ -833,7 +904,7 @@ function newPatchForm(campus){const status=el('p',{className:'note',role:'status
 async function exportBook(button){const label=button.textContent;button.disabled=true;button.textContent='Exporting…';
  try{refreshCells();const waves=patchIds().map(p=>({name:'Waves - '+patchName(p).replace(/ Patch$/,''),rows:[['Source','Console','Send','Return','Plugins','Notes'],
    ...rowsFor(p).map(r=>{const way=route(p,r);return[value(p,r,'name'),value(p,r,'console'),way.send.map(slotName).join(' + '),way.ret.map(slotName).join(' + '),value(p,r,'plugins'),value(p,r,'notes')]}).filter(x=>x.some(Boolean))]})).filter(x=>x.rows.length>1);
-  const data=await PBWorkbook.write(await loadExcel(),SHEETDATA.filter(s=>s.rows.length),waves);
+  const data=await PBWorkbook.write(await loadExcel(),SHEETDATA.filter(s=>s.rows.length&&!metaOf('sheet',s.name)?.removed).map(s=>metaOf('sheet',s.name)?.custom?{...s,name:sheetTitle(s.name).replace(/[\\\/?*:\[\]]/g,' ').slice(0,31)}:s),waves);
   const a=el('a',{href:URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),download:`${NOW?.name||'Patch'} ${NOW?.venue||''}`.trim().replace(/[^A-Za-z0-9 ._-]+/g,' ')+'.xlsx'});
   document.body.append(a);a.click();a.remove();button.textContent=label}
  catch(e){button.textContent='Export failed: '+e.message}button.disabled=false}

@@ -26,8 +26,7 @@ const openPatch=e=>e.id===NOW?.id?go('Home'):PB.open(e.id).catch(x=>alert(x.mess
 let excel;const loadExcel=()=>excel||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/exceljs.min.js';s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{excel=null;no(new Error('Could not load the spreadsheet reader.'))};document.head.append(s)});
 const newBoxes=()=>[[1,1],[33,9]].map(([start,ostart],i)=>({name:'SB-'+(i+1),src:'jacks',start,size:32,osrc:'mon',ostart,osize:8,edit:{},oedit:{}}));
 // an empty patch: one page with 32 inputs and 32 outputs
-function blankSheets(){const heads=['In','Name','Mic','Notes','Out','Name','Destination','Notes'],cell=(v,b)=>[String(v),'',b,1,1];
- return[{name:'IO Patch',notes:[],rows:[[1,heads.map(t=>cell(t,1))],...Array.from({length:32},(_,i)=>[i+2,heads.map((t,c)=>cell(c===0||c===4?i+1:'',0))])]}]}
+const blankSheets=()=>[ioSheet('IO Patch',32,32)];
 function newPatchForm(campus){const status=el('p',{className:'note',role:'status'});
  const venue=el('input',{id:'npvenue',placeholder:'Venue',ariaLabel:'Venue',value:adding});venue.setAttribute('list','npvenues');
  const list=el('datalist',{id:'npvenues'},...Object.keys(TREE[campus]||{}).map(v=>el('option',{value:v})));
@@ -50,7 +49,7 @@ function newPatchForm(campus){const status=el('p',{className:'note',role:'status
 async function exportBook(button){const label=button.textContent;button.disabled=true;button.textContent='Exporting…';
  try{refreshCells();const waves=patchIds().map(p=>({name:'Waves - '+patchName(p).replace(/ Patch$/,''),rows:[['Source','Console','Send','Return','Plugins','Notes'],
    ...rowsFor(p).map(r=>{const way=route(p,r);return[value(p,r,'name'),value(p,r,'console'),way.send.map(slotName).join(' + '),way.ret.map(slotName).join(' + '),value(p,r,'plugins'),value(p,r,'notes')]}).filter(x=>x.some(Boolean))]})).filter(x=>x.rows.length>1);
-  const data=await PBWorkbook.write(await loadExcel(),SHEETDATA.filter(s=>s.rows.length),waves);
+  const data=await PBWorkbook.write(await loadExcel(),SHEETDATA.filter(s=>s.rows.length&&!metaOf('sheet',s.name)?.removed).map(s=>metaOf('sheet',s.name)?.custom?{...s,name:sheetTitle(s.name).replace(/[\\\/?*:\[\]]/g,' ').slice(0,31)}:s),waves);
   const a=el('a',{href:URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),download:`${NOW?.name||'Patch'} ${NOW?.venue||''}`.trim().replace(/[^A-Za-z0-9 ._-]+/g,' ')+'.xlsx'});
   document.body.append(a);a.click();a.remove();button.textContent=label}
  catch(e){button.textContent='Export failed: '+e.message}button.disabled=false}
