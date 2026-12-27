@@ -1,9 +1,10 @@
 # Changelog
 
-## [0.1.42] - 2026-12-27
+## [0.1.45] - 2026-12-27
 
 ### Added
 
+- A new patch can start as a blank 32x32 I/O page, as well as from a spreadsheet or a copy.
 - A Remove all button on the Special Event page.
 - A Settings page for your username, email, password, default campus, venue and patch, light or dark theme, and signing out.
 - Admins can set each person as an Admin, a campus user or view only from Settings.
@@ -11,6 +12,8 @@
 
 ### Changed
 
+- Each campus has its own page with its venues and patches, where you can add new ones.
+- History shows the latest changes first, with a View more button, and names the patch you are looking at.
 - You can view every campus but only edit your own, unless you are an Admin.
 - Your default campus and venue now follow your account to other devices.
 - The Account menu in the sidebar moved to the Settings page.

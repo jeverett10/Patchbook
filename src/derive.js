@@ -23,6 +23,10 @@ function derive(sheets){
   add('FOH','out','FOH SSL Output Patch',r,direct?direct[1].trim():c(5),[['Cage-port',c(7)],['Console output',c(6)],['Aux',c(4)],['Matrix',c(2)],['Stem',c(3)],['Dir out ch',c(0)],['Dry ch',c(1)],['Goes to',c(8)],['Other patch points',c(9)]],c(10))}
  for(const{r,c}of read('Master Control SSL Output Patch').filter(x=>x.r>=5))
   add('Broadcast','out','Master Control SSL Output Patch',r,c(5),[['Cage-port',c(7)],['Output type',c(6)],['Matrix',c(2)],['Aux',c(4)],['Other patch points',c(8)]],c(9));
+ // the simple one-page patch: inputs on the left, outputs on the right
+ for(const{r,c}of read('IO Patch').filter(x=>x.r>=2)){
+  add('I/O','in','IO Patch',r,c(1),[['Input',c(0)],['Mic',c(2)]],c(3));
+  add('I/O','out','IO Patch',r,c(5),[['Output',c(4)],['Goes to',c(6)]],c(7))}
  for(const{r,c}of read('NetIO Dante Input Patch').filter(x=>x.r>=3))
   if(c(3))add('NetIO Dante','in','NetIO Dante Input Patch',r,c(3),[['NetIO input',c(0)],['From',c(1)],['Their output',c(2)]]);
  for(const{r,c}of read('Special Event Mon Inputs').filter(x=>x.r>=3))
@@ -44,6 +48,7 @@ function derive(sheets){
   const name=c(3),jack=c(1),m=c(5).match(/^(\d+)-(\d+)$/);
   if(name&&/^\d+$/.test(jack))jacks[+jack]=name;
   if(name&&m)(cages[+m[1]]||={})[+m[2]]=name}
+ for(const{r,c}of read('IO Patch').filter(x=>x.r>=2))if(c(1)&&/^\d+$/.test(c(0)))jacks[+c(0)]=c(1);
  for(const{r,c}of monOut.filter(x=>x.r<=26))if(c(4).startsWith('Stage Box'))outs[+c(4).split(' ').pop()]=c(3);
  return{entries,waves,labels:{jacks,cages,outs}}}
 </script>
