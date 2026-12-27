@@ -109,6 +109,19 @@ details.card{padding:8px 12px}summary{cursor:pointer}
 
 
 
+<style>
+.flows{max-width:720px}.flows .card{margin-bottom:14px}.flows h2{margin:0 0 4px}
+.chain{list-style:none;margin:10px 0 0;padding:0}
+.hop{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.hop .desk{color:var(--mut);font-size:12px;min-width:76px}.hop b{font-size:15px}.hop .chip{margin-left:auto}
+.link{padding:5px 0 5px 28px;color:var(--acc);font-size:13px}
+.stepedit{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.stepedit label,.flows .field{font-size:12px;color:var(--mut)}.stepedit input,.flows .field input{display:block;width:100%;font-size:13px;padding:4px 6px}
+.stepedit .row{grid-column:1/-1;margin:0}
+</style>
+<datalist id="desks"><option value="FOH"><option value="Broadcast"><option value="Monitors"><option value="Waves"></datalist>
+
+
 
 
 <style>
@@ -446,7 +459,13 @@ const WLABEL={name:'source',console:'console',send:'send',sendSt:'stereo send',r
 function changedFields(a,b,path=[],out=[]){
  if(a&&b&&typeof a==='object'&&typeof b==='object'){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))changedFields(a[k],b[k],[...path,k],out)}
  else if(a!==b&&!(a==null&&b===''))out.push([path,a,b]);return out}
-function describeMeta(id,before,after){const[,type,key]=id.split('|'),what=`${type==='sheet'?'Sheet':'Device'} ${after?.name||before?.name||SHORT[key]||key}`;
+function describeMeta(id,before,after){const[,type,key]=id.split('|');
+ if(type==='flow'){const what=`Signal flow ${after?.name||before?.name||'(unnamed)'}`;
+  if(!before)return`${what}: added`;
+  if(after?.removed)return before.removed?'':`${what}: removed`;
+  if(before.removed)return`${what}: restored`;
+  return JSON.stringify([before.name,before.note,before.steps])===JSON.stringify([after?.name,after?.note,after?.steps])?'':`${what}: edited`}
+ const what=`${type==='sheet'?'Sheet':'Device'} ${after?.name||before?.name||SHORT[key]||key}`;
  if(after?.removed&&!before?.removed)return`${what}: removed`;
  if(before?.removed&&!after?.removed)return`${what}: restored`;
  if(!before&&after?.custom)return`${what}: added`;
@@ -543,7 +562,7 @@ function manageBar(kind,id){if(window.PB?.viewOnly)return el('span');
   box.append(form('Add',[n,el('label',{},'Inputs ',ins),el('label',{},'Outputs ',outs)],()=>{const a=Math.min(128,Math.max(0,+ins.value|0)),b=Math.min(128,Math.max(0,+outs.value|0));
    if(n.value.trim()&&a+b)goTo(addPage(n.value.trim(),a,b))}))}
  return box}
-const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Settings'];
+const PAGES=['Home','Sheets','Devices','Signal Flow','Stage Box Labels','Special Music','Search','Check These','History','Settings'];
 const ICONS={Home:'M3 11l9-7 9 7M5 10v10h14V10',Sheets:'M4 4h16v16H4zM4 10h16M10 4v16',Devices:'M3 5h18v11H3zM8 20h8M12 16v4',Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',More:'M5 12h.01M12 12h.01M19 12h.01'};
 const drawer=on=>document.body.classList.toggle('drawer',on);
 const nav=(n,i)=>{managing=null;tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
@@ -565,6 +584,7 @@ function subItems(n){
    const toggle=el('button',{className:'sub l2 group',textContent:`${open?'▾':'▸'} ${cagesTitle(id)}`,ariaExpanded:String(open),onclick:()=>{open?openCages.delete(id):openCages.add(id);chrome()}});
    return[parent(id),item('local:'+id,2,'Local IO'),...own.length?[toggle]:[],...open?own.map(c=>item(c.id,3,cageName(c))):[]]};
   return[...deviceIds().flatMap(id=>CAGED.includes(id)?device(id):[item(id,1)]),parent('waves'),...openDevice==='waves'?MGOS.map(m=>item('mgo:'+m,2,'MGO '+m)):[]]}
+ if(n==='Signal Flow')return liveFlows().map((f,i)=>subButton(f.name||'Unnamed chain',false,()=>jump('.flows>.card',i)));
  if(n==='Stage Box Labels')return boxes.map((b,i)=>subButton(b.name,false,()=>jump('.boxes>.card',i)));
  if(n==='Special Music')return acts.map(a=>subButton(a.name||'New act',false,()=>{day='';opened.add(a);render();jump('.acts>details',acts.indexOf(a))}));
  return[]}
@@ -592,6 +612,7 @@ function render(){window.refreshCells?.();if(tab==='Waves'){tab='Devices';con='w
  else if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
  else if(tab==='Special Music')musicView(v);
+ else if(tab==='Signal Flow')flowView(v);
  else if(tab==='Stage Box Labels')labelsView(v);
  else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
  else if(tab==='Sheets'&&S[si].name==='Waves Routing')wavePatchView(v);
@@ -745,6 +766,39 @@ function refreshCells(){const now=JSON.stringify([cells,waveItems.filter(x=>x.ke
 // column counts from 0 (A = 0); row is the spreadsheet row number
 function cellEdit(sheet,row,column,text){const key=`${sheet}|${row}|${column}`;if(window.PB?.viewOnly||!cellAt.has(key))return false;
  saveCell(key,text);render();return true}
+
+;
+
+// Signal flow: each source is a chain of steps from one desk to the next, saved with the patch under "meta|flow|id".
+const flows=()=>waveItems.filter(x=>x.key.startsWith('meta|flow|')).sort((a,b)=>(a.n||0)-(b.n||0));
+const liveFlows=()=>flows().filter(f=>!f.removed);
+const editingFlows=new Set();
+const newStep=()=>({desk:'',channel:'',waves:'',out:''});
+function flowView(v){const ro=!!window.PB?.viewOnly,keep=()=>window.PB?.changed();
+ const gone=flows().filter(f=>f.removed);
+ if(!ro)v.append(el('div',{className:'row'},el('button',{id:'addflow',textContent:'+ Add signal chain',onclick:()=>{const id='f'+Math.random().toString(36).slice(2,8);
+   wput(`meta|flow|${id}`,{name:'',note:'',n:Date.now(),removed:false,steps:[newStep(),newStep()]});editingFlows.add(`meta|flow|${id}`);render();jump('.flows>.card',liveFlows().length-1)}}),
+  gone.length>0&&el('select',{ariaLabel:'Bring back a removed chain',onchange:e=>{wget(e.target.value).removed=false;keep();render()}},
+   el('option',{value:'',textContent:`Restore removed (${gone.length})`}),...gone.map(f=>el('option',{value:f.key,textContent:f.name||'Unnamed chain'})))));
+ const card=f=>{const edit=!ro&&editingFlows.has(f.key);
+  const field=(o,k,label,hint,list)=>{const i=el('input',{value:o[k]||'',placeholder:hint,oninput:e=>{o[k]=e.target.value;keep()}});if(list)i.setAttribute('list',list);return el('label',{className:'field'},label,i)};
+  const toggle=!ro&&el('button',{textContent:edit?'✓ Done':'Edit',onclick:()=>{edit?editingFlows.delete(f.key):editingFlows.add(f.key);render()}});
+  if(!edit){const steps=(f.steps||[]).filter(s=>s.desk||s.channel||s.waves||s.out);
+   return el('div',{className:'card'},el('h2',{},f.name||'Unnamed chain'),f.note&&el('div',{className:'note'},f.note),
+    steps.length?el('ol',{className:'chain'},...steps.map(s=>el('li',{},el('div',{className:'hop'},el('span',{className:'desk'},s.desk),el('b',{},s.channel||'—'),s.waves&&el('span',{className:'chip'},`Waves: ${s.waves}`)),
+     s.out&&el('div',{className:'link'},`↓ ${s.out}`)))):el('p',{className:'note'},'No steps yet.'),
+    toggle&&el('div',{className:'row'},toggle))}
+  const move=(i,by)=>{const s=f.steps;[s[i],s[i+by]]=[s[i+by],s[i]];keep();render()};
+  return el('div',{className:'card'},field(f,'name','Chain name','e.g. Drums to broadcast'),field(f,'note','Notes','optional'),
+   ...f.steps.map((s,i)=>el('div',{className:'stepedit'},field(s,'desk','Desk','FOH','desks'),field(s,'channel','Channel','e.g. Kick'),field(s,'waves','Waves insert','optional'),field(s,'out','Sends on to next step','e.g. MADI A7-5/6'),
+     el('div',{className:'row'},el('span',{className:'note'},`Step ${i+1}`),
+      i>0&&el('button',{textContent:'↑',ariaLabel:`Move step ${i+1} up`,onclick:()=>move(i,-1)}),
+      i<f.steps.length-1&&el('button',{textContent:'↓',ariaLabel:`Move step ${i+1} down`,onclick:()=>move(i,1)}),
+      el('button',{textContent:'Remove step',onclick:()=>{f.steps.splice(i,1);keep();render()}})))),
+   el('div',{className:'row'},el('button',{textContent:'+ Add step',onclick:()=>{f.steps.push(newStep());keep();render()}}),toggle,
+    el('button',{textContent:'Remove chain',onclick:e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Click again to remove';return}f.removed=true;editingFlows.delete(f.key);keep();render()}})))};
+ const list=liveFlows();
+ v.append(el('div',{className:'flows'},...list.length?list.map(card):[el('p',{className:'note'},ro?'No signal chains recorded yet.':'No signal chains yet. Add one for each path that crosses desks, like drums to broadcast.')]))}
 
 ;
 

@@ -352,7 +352,13 @@ const WLABEL={name:'source',console:'console',send:'send',sendSt:'stereo send',r
 function changedFields(a,b,path=[],out=[]){
  if(a&&b&&typeof a==='object'&&typeof b==='object'){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))changedFields(a[k],b[k],[...path,k],out)}
  else if(a!==b&&!(a==null&&b===''))out.push([path,a,b]);return out}
-function describeMeta(id,before,after){const[,type,key]=id.split('|'),what=`${type==='sheet'?'Sheet':'Device'} ${after?.name||before?.name||SHORT[key]||key}`;
+function describeMeta(id,before,after){const[,type,key]=id.split('|');
+ if(type==='flow'){const what=`Signal flow ${after?.name||before?.name||'(unnamed)'}`;
+  if(!before)return`${what}: added`;
+  if(after?.removed)return before.removed?'':`${what}: removed`;
+  if(before.removed)return`${what}: restored`;
+  return JSON.stringify([before.name,before.note,before.steps])===JSON.stringify([after?.name,after?.note,after?.steps])?'':`${what}: edited`}
+ const what=`${type==='sheet'?'Sheet':'Device'} ${after?.name||before?.name||SHORT[key]||key}`;
  if(after?.removed&&!before?.removed)return`${what}: removed`;
  if(before?.removed&&!after?.removed)return`${what}: restored`;
  if(!before&&after?.custom)return`${what}: added`;
@@ -449,7 +455,7 @@ function manageBar(kind,id){if(window.PB?.viewOnly)return el('span');
   box.append(form('Add',[n,el('label',{},'Inputs ',ins),el('label',{},'Outputs ',outs)],()=>{const a=Math.min(128,Math.max(0,+ins.value|0)),b=Math.min(128,Math.max(0,+outs.value|0));
    if(n.value.trim()&&a+b)goTo(addPage(n.value.trim(),a,b))}))}
  return box}
-const PAGES=['Home','Sheets','Devices','Stage Box Labels','Special Music','Search','Check These','History','Settings'];
+const PAGES=['Home','Sheets','Devices','Signal Flow','Stage Box Labels','Special Music','Search','Check These','History','Settings'];
 const ICONS={Home:'M3 11l9-7 9 7M5 10v10h14V10',Sheets:'M4 4h16v16H4zM4 10h16M10 4v16',Devices:'M3 5h18v11H3zM8 20h8M12 16v4',Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',More:'M5 12h.01M12 12h.01M19 12h.01'};
 const drawer=on=>document.body.classList.toggle('drawer',on);
 const nav=(n,i)=>{managing=null;tab=n;if(i!==undefined)si=i;drawer(false);render();scrollTo(0,0)};
@@ -471,6 +477,7 @@ function subItems(n){
    const toggle=el('button',{className:'sub l2 group',textContent:`${open?'▾':'▸'} ${cagesTitle(id)}`,ariaExpanded:String(open),onclick:()=>{open?openCages.delete(id):openCages.add(id);chrome()}});
    return[parent(id),item('local:'+id,2,'Local IO'),...own.length?[toggle]:[],...open?own.map(c=>item(c.id,3,cageName(c))):[]]};
   return[...deviceIds().flatMap(id=>CAGED.includes(id)?device(id):[item(id,1)]),parent('waves'),...openDevice==='waves'?MGOS.map(m=>item('mgo:'+m,2,'MGO '+m)):[]]}
+ if(n==='Signal Flow')return liveFlows().map((f,i)=>subButton(f.name||'Unnamed chain',false,()=>jump('.flows>.card',i)));
  if(n==='Stage Box Labels')return boxes.map((b,i)=>subButton(b.name,false,()=>jump('.boxes>.card',i)));
  if(n==='Special Music')return acts.map(a=>subButton(a.name||'New act',false,()=>{day='';opened.add(a);render();jump('.acts>details',acts.indexOf(a))}));
  return[]}
@@ -498,6 +505,7 @@ function render(){window.refreshCells?.();if(tab==='Waves'){tab='Devices';con='w
  else if(tab==='Start')startView(v);
  else if(tab==='Home')homeView(v);
  else if(tab==='Special Music')musicView(v);
+ else if(tab==='Signal Flow')flowView(v);
  else if(tab==='Stage Box Labels')labelsView(v);
  else if(tab==='Search'){v.append(el('div',{className:'row'},el('input',{id:'q',type:'search',placeholder:'Search a source, channel or port',ariaLabel:'Search patch',value:q,oninput:e=>{q=e.target.value;results()}})),el('div',{id:'res'}));results()}
  else if(tab==='Sheets'&&S[si].name==='Waves Routing')wavePatchView(v);
@@ -519,6 +527,7 @@ __LABELJS__
 <script type="application/json" id="music">__MUSIC__</script>
 __MUSICJS__
 __CELLSJS__
+__FLOWJS__
 <script>
 __WORKBOOKJS__
 </script>
